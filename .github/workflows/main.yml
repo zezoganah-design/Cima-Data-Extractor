@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v3.3
+name: Build Cima Data Extractor APK v3.4
 
 on:
   workflow_dispatch:
@@ -1039,9 +1039,74 @@ jobs:
           g.write_text(gs)
           Path("README.md").write_text("# Cima Data Extractor v3.3\\n\\nTests TCP connectivity and verified TLS handshake separately for every resolved site IP. Certificate validation remains enabled.\\n")
           PY
+
+      - name: Add verified per-IP TCP/TLS diagnostic v3.4
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          anchor = '                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)'
+          if "فحص TCP وTLS مع التحقق من اسم النطاق" not in s:
+              button = '''
+                    Button(onClick = {
+                        diagnostic = "فحص TCP ثم TLS مع SNI والتحقق من اسم النطاق..."
+                        Thread {
+                            val host = "cimaa4u.live"
+                            val addresses = try { InetAddress.getAllByName(host).toList() } catch (e: Exception) { emptyList() }
+                            val dns = if (addresses.isEmpty()) "DNS FAIL: ${host}" else addresses.joinToString(" | ") { it.hostAddress }
+                            val checks = addresses.map { address ->
+                                val ip = address.hostAddress
+                                val raw = Socket()
+                                val tcpResult = try {
+                                    raw.connect(InetSocketAddress(address, 443), 8000)
+                                    raw.soTimeout = 10000
+                                    "TCP OK"
+                                } catch (e: Exception) {
+                                    try { raw.close() } catch (_: Exception) {}
+                                    "TCP FAIL: ${e.javaClass.simpleName}: ${e.message}"
+                                }
+                                if (tcpResult != "TCP OK") {
+                                    "${ip}: ${tcpResult}; TLS NOT TESTED"
+                                } else {
+                                    try {
+                                        val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                                            .createSocket(raw, host, 443, true) as SSLSocket
+                                        try {
+                                            ssl.soTimeout = 10000
+                                            ssl.sslParameters = ssl.sslParameters.apply {
+                                                endpointIdentificationAlgorithm = "HTTPS"
+                                            }
+                                            ssl.startHandshake()
+                                            "${ip}: TCP OK; TLS OK (${ssl.session.protocol}, ${ssl.session.cipherSuite}); hostname verified"
+                                        } finally {
+                                            ssl.close()
+                                        }
+                                    } catch (e: Exception) {
+                                        try { raw.close() } catch (_: Exception) {}
+                                        "${ip}: TCP OK; TLS FAIL: ${e.javaClass.simpleName}: ${e.message}"
+                                    }
+                                }
+                            }
+                            val report = "DNS/IP: ${dns}\\n" + if (checks.isEmpty()) "لم يتم اختبار TCP/TLS" else checks.joinToString("\\n")
+                            (context as? android.app.Activity)?.runOnUiThread { diagnostic = report }
+                        }.start()
+                    }) { Text("فحص TCP وTLS مع التحقق من اسم النطاق") }
+              '''
+              if anchor not in s: raise SystemExit("Diagnostic UI anchor missing")
+              s = s.replace(anchor, button + "\\n" + anchor, 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 23', 'versionCode = 24').replace('versionName = "3.3"', 'versionName = "3.4"')
+          g.write_text(gs)
+          p.write_text(p.read_text().replace("Cima Data Extractor v3.3", "Cima Data Extractor v3.4"))
+          Path("README.md").write_text("# Cima Data Extractor v3.4\\n\\nSeparates TCP connection from TLS handshake for each resolved IP, sends the hostname as SNI, and verifies the certificate hostname. TLS certificate validation remains enabled.\\n")
+          PY
+
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "3.3"' app/build.gradle.kts
+          grep 'versionName = "3.4"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -1050,14 +1115,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.9
         run: |
-          grep 'versionName = "3.3"' app/build.gradle.kts
+          grep 'versionName = "3.4"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "3.3"' app/build.gradle.kts
+          grep 'versionName = "3.4"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -1065,12 +1130,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v3.3
+          name: Cima-Data-Extractor-APK-v3.4
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v3.3
+          name: Cima-Data-Extractor-Source-v3.4
           path: |
             app/src/
             app/build.gradle.kts
