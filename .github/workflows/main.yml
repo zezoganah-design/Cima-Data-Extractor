@@ -22,6 +22,16 @@ jobs:
           gradle-version: 8.9
       - name: Extract v1.4 project
         run: unzip -o Cima-Data-Extractor-Android-v1.4.zip -d .
+      - name: Upload extracted source for v1.5 development
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cima-Data-Extractor-Source-v1.4
+          path: |
+            app/
+            build.gradle.kts
+            settings.gradle.kts
+            gradle.properties
+            README.md
       - name: Verify project version
         run: grep -R 'versionName = "1.4"' app/build.gradle.kts
       - name: Build debug APK
