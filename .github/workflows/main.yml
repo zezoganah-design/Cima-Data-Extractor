@@ -845,11 +845,11 @@ jobs:
           state = '    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }'
           if "var diagnostic by remember" not in s:
               if state not in s: raise SystemExit("Status state anchor missing")
-              s = s.replace(state, state + '\\n    var diagnostic by remember { mutableStateOf("لم يبدأ فحص الاتصال بعد.") }', 1)
+              s = s.replace(state, state + '\n    var diagnostic by remember { mutableStateOf("لم يبدأ فحص الاتصال بعد.") }', 1)
           ui = '                    Text(status, style = MaterialTheme.typography.bodySmall)'
           if 'تفاصيل الاتصال: $diagnostic' not in s:
               if ui not in s: raise SystemExit("Status UI anchor missing")
-              s = s.replace(ui, ui + '\\n                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)', 1)
+              s = s.replace(ui, ui + '\n                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)', 1)
           # Inject diagnostic assignment immediately before the existing main-frame error status line.
           needle = 'status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"'
           if 'diagnostic = "فشل إطار الصفحة الرئيسي' not in s:
@@ -864,7 +864,7 @@ jobs:
                       inserted = True
                   out.append(line)
               if not inserted: raise SystemExit("Main-frame status line missing")
-              s = "\\n".join(out) + "\\n"
+              s = "\n".join(out) + "\n"
           if 'diagnostic = "استجابة HTTP للصفحة الرئيسية' not in s:
               lines = s.splitlines()
               out = []
@@ -873,12 +873,12 @@ jobs:
                       indent = line[:len(line)-len(line.lstrip())]
                       out.append(indent + 'diagnostic = "استجابة HTTP: URL=${request.url}; HTTP=${errorResponse.statusCode}; reason=${errorResponse.reasonPhrase}; WebView=${WebView.getCurrentWebViewPackage()?.versionName ?: "غير معروف"}"')
                   out.append(line)
-              s = "\\n".join(out) + "\\n"
+              s = "\n".join(out) + "\n"
           p.write_text(s)
           g = Path("app/build.gradle.kts")
           gs = g.read_text().replace('versionCode = 18', 'versionCode = 19').replace('versionName = "2.8"', 'versionName = "2.9"')
           g.write_text(gs)
-          Path("README.md").write_text("# Cima Data Extractor v2.9\\n\\nVisible WebView main-frame diagnostics.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v2.9\n\nVisible WebView main-frame diagnostics.\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
