@@ -796,7 +796,7 @@ jobs:
 
       - name: Verify project version and player dependency v2.7
         run: |
-          grep 'versionName = "2.6"' app/build.gradle.kts
+          grep 'versionName = "2.7"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
