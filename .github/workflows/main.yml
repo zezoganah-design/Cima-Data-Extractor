@@ -798,7 +798,7 @@ jobs:
           import android.webkit.WebChromeClient
           import android.os.Message""", 1)
           import re
-          pattern = r'(?m)^(\\s*)settings\\.javaScriptCanOpenWindowsAutomatically = true\\s*\\n\\s*CookieManager\\.getInstance\\(\\)\\.setAcceptCookie\\(true\\)'
+          pattern = r'(?m)^(\s*)settings\.javaScriptCanOpenWindowsAutomatically = true\s*\n\s*CookieManager\.getInstance\(\)\.setAcceptCookie\(true\)'
           match = re.search(pattern, s)
           if not match:
               raise SystemExit("Popup WebView insertion anchor not found")
