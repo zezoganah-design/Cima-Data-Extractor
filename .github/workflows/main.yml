@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v1.4
+name: Build Cima Data Extractor APK v1.5
 
 on:
   workflow_dispatch:
@@ -11,6 +11,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Download v1.5 source artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: main.yml
+          run_id: 52211142171
+          name: Cima-Data-Extractor-Source-v1.4
+          path: ./source-artifact
+          repo: ${{ github.repository }}
+      - name: Extract v1.5 project
+        run: unzip -o source-artifact/Cima-Data-Extractor-Source-v1.4.zip -d .
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
@@ -20,24 +31,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Extract v1.4 project
-        run: unzip -o Cima-Data-Extractor-Android-v1.4.zip -d .
-      - name: Upload extracted source for v1.5 development
+      - name: Verify project version
+        run: grep -R 'versionName = "1.5"' app/build.gradle.kts
+      - name: Build debug APK
+        run: gradle :app:assembleDebug
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v1.4
+          name: Cima-Data-Extractor-APK-v1.5
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload v1.5 source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cima-Data-Extractor-Source-v1.5
           path: |
             app/
             build.gradle.kts
             settings.gradle.kts
             gradle.properties
             README.md
-      - name: Verify project version
-        run: grep -R 'versionName = "1.4"' app/build.gradle.kts
-      - name: Build debug APK
-        run: gradle :app:assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cima-Data-Extractor-APK-v1.4
-          path: app/build/outputs/apk/debug/app-debug.apk
