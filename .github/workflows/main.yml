@@ -27,12 +27,18 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace(
-              "import androidx.compose.ui.platform.LocalContext\\\\nimport androidx.compose.ui.platform.LocalLayoutDirection\\\\nimport androidx.compose.ui.unit.LayoutDirection",
-              "import androidx.compose.ui.platform.LocalContext\\nimport androidx.compose.ui.platform.LocalLayoutDirection\\nimport androidx.compose.ui.unit.LayoutDirection"
-          )
-          p.write_text(s, encoding="utf-8")
+          lines = p.read_text(encoding="utf-8").split("\n")
+          fixed = []
+          for line in lines:
+              if "LocalContext" in line and "LocalLayoutDirection" in line:
+                  fixed.extend([
+                      "import androidx.compose.ui.platform.LocalContext",
+                      "import androidx.compose.ui.platform.LocalLayoutDirection",
+                      "import androidx.compose.ui.unit.LayoutDirection",
+                  ])
+              else:
+                  fixed.append(line)
+          p.write_text("\n".join(fixed), encoding="utf-8")
           PY
       - name: Build APK
         run: gradle :app:assembleDebug
