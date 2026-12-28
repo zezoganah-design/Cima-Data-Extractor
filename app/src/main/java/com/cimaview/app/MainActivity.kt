@@ -31,12 +31,12 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
-    private val diagnosticLog = StringBuilder("CimaView 1.2.9 diagnostic\\n")
+    private val diagnosticLog = StringBuilder("CimaView 1.2.9 diagnostic\n")
     private val diagnosticBridge = object {
         @JavascriptInterface
         fun report(line: String) {
             runOnUiThread {
-                diagnosticLog.append(line).append('\\n')
+                diagnosticLog.append(line).append('\n')
                 if (diagnosticLog.length > 14000) diagnosticLog.delete(0, diagnosticLog.length - 12000)
             }
         }
@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             text = "نسخ التشخيص"
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val details = diagnosticLog.toString() + "\\nSTATUS: " + status.text + "\\nMAIN_URL: " + mainWebView.url + "\\nPOPUP_URL: " + (pendingPopup?.url ?: "none")
+                val details = diagnosticLog.toString() + "\nSTATUS: " + status.text + "\nMAIN_URL: " + mainWebView.url + "\nPOPUP_URL: " + (pendingPopup?.url ?: "none")
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CimaView diagnostic", details))
                 text = "تم النسخ"
             }
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
-                diagnosticLog.append("[KOTLIN] onCreateWindow userGesture=").append(isUserGesture).append(" source=").append(view?.url).append('\\n')
+                diagnosticLog.append("[KOTLIN] onCreateWindow userGesture=").append(isUserGesture).append(" source=").append(view?.url).append('\n')
                 val popup = WebView(this@MainActivity)
                 popup.addJavascriptInterface(diagnosticBridge, "CimaBridge")
                 popup.setBackgroundColor(Color.BLACK)
@@ -161,7 +161,7 @@ class MainActivity : Activity() {
                 popup.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                         val target = request.url
-                        diagnosticLog.append("[POPUP shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\\n')
+                        diagnosticLog.append("[POPUP shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\n')
                         val scheme = target.scheme.orEmpty().lowercase()
                         val host = target.host.orEmpty().lowercase()
                         if ((scheme != "http" && scheme != "https") ||
@@ -214,7 +214,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
-                diagnosticLog.append("[MAIN shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\\n')
+                diagnosticLog.append("[MAIN shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\n')
                 val scheme = target.scheme.orEmpty().lowercase()
                 val host = target.host.orEmpty().lowercase()
                 if ((scheme != "http" && scheme != "https") ||
