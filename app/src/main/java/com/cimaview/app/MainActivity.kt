@@ -144,15 +144,16 @@ class MainActivity : Activity() {
                 pendingPopup = popup
                 popup.webViewClient = object : WebViewClient() {
                     override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                        val host = Uri.parse(url).host.orEmpty()
-                        status.text = "فتح نافذة: " + host + " | " + url
-                        // Only show the site's own film pages; keep unrelated ad popups hidden.
-                        if (host == "cimaa4u.live" || host.endsWith(".cimaa4u.live")) {
+                        // Show a popup only when it reaches the known film-details route.
+                        // Ad hosts can change, so no ad-domain list is needed.
+                        if (isFilmDetailsUrl(url)) {
                             mainWebView.visibility = View.GONE
                             popup.visibility = View.VISIBLE
                             popup.bringToFront()
                             webView = popup
-                            status.text = "صفحة الموقع: " + url
+                            status.text = "تم التعرف على صفحة تفاصيل الفيلم: " + url
+                        } else if (webView !== popup) {
+                            status.text = "نافذة غير معتمدة — بانتظار رابط تفاصيل فيلم /film/: " + url
                         }
                     }
 
@@ -229,6 +230,17 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(homeUrl)
+        }
+    }
+
+    private fun isFilmDetailsUrl(rawUrl: String): Boolean {
+        return try {
+            val uri = Uri.parse(rawUrl)
+            uri.scheme.equals("https", ignoreCase = true) &&
+                uri.host.equals("cimaa4u.live", ignoreCase = true) &&
+                uri.path.orEmpty().startsWith("/film/")
+        } catch (_: Exception) {
+            false
         }
     }
 
