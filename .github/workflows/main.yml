@@ -736,10 +736,6 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
-          s = s.replace("settings.loadsImagesAutomatically = true", """settings.loadsImagesAutomatically = true
-          settings.userAgentString = android.webkit.WebSettings.getDefaultUserAgent(context)
-              .replace("; wv", "")
-              .replace("Version/4.0 ", "")""", 1)
           s = s.replace("import android.webkit.WebViewClient", """import android.webkit.WebViewClient
           import android.webkit.WebResourceRequest
           import android.webkit.WebResourceError
@@ -750,6 +746,9 @@ jobs:
           import re
           pattern = r'(?m)^(\s*)settings\.loadsImagesAutomatically = true\s*\n\1webViewClient = object : WebViewClient\(\) \{'
           replacement = r'''\1settings.loadsImagesAutomatically = true
+          \1settings.userAgentString = android.webkit.WebSettings.getDefaultUserAgent(context)
+          \1    .replace("; wv", "")
+          \1    .replace("Version/4.0 ", "")
           \1settings.javaScriptCanOpenWindowsAutomatically = true
           \1CookieManager.getInstance().setAcceptCookie(true)
           \1CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -780,7 +779,7 @@ jobs:
           g = Path("app/build.gradle.kts")
           gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.7"')
           g.write_text(gs)
-          Path("README.md").write_text("""# Cima Data Extractor v2.6
+          Path("README.md").write_text("""# Cima Data Extractor v2.7
 
           Adds main-frame WebView network, HTTP and TLS diagnostics, enables site cookies,
           and uses Android’s default browser user agent with embedded-WebView markers removed.
@@ -790,7 +789,7 @@ jobs:
           PY
       - name: Verify project version and WebView diagnostics v2.7
         run: |
-          grep 'versionName = "2.6"' app/build.gradle.kts
+          grep 'versionName = "2.7"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -805,12 +804,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.6
+          name: Cima-Data-Extractor-APK-v2.7
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload v2.6 source
+      - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.6
+          name: Cima-Data-Extractor-Source-v2.7
           path: |
             app/src/
             app/build.gradle.kts
