@@ -72,29 +72,11 @@ jobs:
           s = s.replace("status = if (pagesScanned >= MAX_PAGES)", "status = if (pagesScanned >= (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500))")
           s = s.replace("توقف الاستخراج عند الحد الآمن: $MAX_PAGES صفحة.", "توقف الاستخراج عند الحد المحدد: ${maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500} صفحة.")
           replace('''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.4") }) })''', '''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.5") }) })''')
-          replace('''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              Button(onClick = {''', '''                    OutlinedTextField(
-                              value = maxPagesText, onValueChange = { maxPagesText = it.filter(Char::isDigit).take(3) },
-                              label = { Text("عدد الصفحات (1 إلى 500)") }, singleLine = true,
-                              modifier = Modifier.fillMaxWidth()
-                          )
-                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              Button(onClick = {''')
-          replace('''                                pagesScanned = 0
-                                      itemsFound = emptyList()''', '''                                pagesScanned = 0
-                                      nextPageUrl = ""
-                                      itemsFound = emptyList()''')
-          replace('''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              OutlinedButton(onClick = {
-                                          autoExtracting = false''', '''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          s = s.replace('''                    Text("إجمالي الأفلام: ${itemsFound.size}  |  الصفحات المفحوصة: $pagesScanned",''', '''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                               OutlinedButton(onClick = {
                                   val wv = webView
-                                  if (wv == null || nextPageUrl.isBlank()) status = "لا توجد صفحة محفوظة للاستكمال. ابدأ استخراجًا جديدًا."
-                                  else {
-                                      autoExtracting = true; showResults = true
-                                      status = "استكمال الاستخراج من الصفحة المحفوظة..."
-                                      wv.loadUrl(nextPageUrl)
-                                  }
+                                  if (wv == null || nextPageUrl.isBlank()) status = "لا توجد صفحة محفوظة للاستكمال."
+                                  else { autoExtracting = true; showResults = true; wv.loadUrl(nextPageUrl) }
                               }, enabled = !autoExtracting && nextPageUrl.isNotBlank(), modifier = Modifier.weight(1f)) { Text("استكمال الاستخراج") }
                               OutlinedButton(onClick = {
                                   prefs.edit().clear().apply(); collected.clear(); visitedPages.clear()
@@ -102,9 +84,7 @@ jobs:
                                   status = "تم مسح سجل الاستخراج المحفوظ."
                               }, modifier = Modifier.weight(1f)) { Text("مسح المحفوظات") }
                           }
-                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              OutlinedButton(onClick = {
-                                          autoExtracting = false''')
+                          Text("إجمالي الأفلام: ${itemsFound.size}  |  الصفحات المفحوصة: $pagesScanned",''')
           replace('''saveLauncher.launch("cima-data-v1.4.json")''', '''saveLauncher.launch("cima-data-v1.5.json")''')
           s = s.replace("\\nprivate const val MAX_PAGES = 50\\n", "\\n")
           p.write_text(s)
