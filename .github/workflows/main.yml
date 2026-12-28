@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v1.6
+name: Build Cima Data Extractor APK v1.7
 
 on:
   workflow_dispatch:
@@ -250,7 +250,7 @@ jobs:
           g = Path("app/build.gradle.kts")
           gradle = g.read_text()
           gradle = gradle.replace("versionCode = 5", "versionCode = 6")
-          gradle = gradle.replace('versionName = "1.5"', 'versionName = "1.6"')
+          gradle = gradle.replace('versionName = "1.5"', 'versionName = "1.7"')
           anchor = '    implementation("androidx.compose.foundation:foundation")'
           if "androidx.media3:media3-exoplayer" not in gradle:
               if anchor not in gradle:
@@ -276,6 +276,18 @@ jobs:
           """)
           
           PY
+      - name: Set version v1.7
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          g = Path('app/build.gradle.kts')
+          s = g.read_text().replace('versionCode = 6', 'versionCode = 7').replace('versionName = "1.6"', 'versionName = "1.7"')
+          g.write_text(s)
+          p = Path('app/src/main/java/com/cima/extractor/MainActivity.kt')
+          p.write_text(p.read_text().replace('Cima Data Extractor v1.6', 'Cima Data Extractor v1.7'))
+          r = Path('README.md')
+          if r.exists(): r.write_text(r.read_text().replace('v1.6', 'v1.7'))
+          PY
       - name: Verify project version and player dependency
         run: |
           grep 'versionName = "1.6"' app/build.gradle.kts
@@ -285,12 +297,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v1.6
+          name: Cima-Data-Extractor-APK-v1.7
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v1.6 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v1.6
+          name: Cima-Data-Extractor-Source-v1.7
           path: |
             app/src/
             app/build.gradle.kts
