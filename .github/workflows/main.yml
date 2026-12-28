@@ -1,194 +1,26 @@
-name: Build Cima Data Extractor APK v1.6
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download v1.5 base source
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          workflow: main.yml
-          run_id: 52212023633
-          name: Cima-Data-Extractor-Source-v1.5
-          path: ./source-artifact
-          repo: ${{ github.repository }}
-      - name: Place base project files
-        run: cp -a source-artifact/. .
-      - name: Apply v1.6 player updates
-        shell: bash
-        run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
-          def replace(old, new):
+          def rep(old, new):
               global s
-              if old not in s:
-                  raise SystemExit("Patch anchor not found: " + old[:100].replace("\\n", " "))
+              if old not in s: raise SystemExit("Patch anchor not found: " + old[:90])
               s = s.replace(old, new, 1)
-          replace(
-              "import androidx.compose.ui.viewinterop.AndroidView",
-              """import androidx.compose.ui.viewinterop.AndroidView
-                    import androidx.media3.common.MediaItem as ExoMediaItem
-                    import androidx.media3.exoplayer.ExoPlayer
-                    import androidx.media3.ui.PlayerView"""
-          )
-          replace(
-              "    var showResults by remember { mutableStateOf(false) }",
-              """    var showResults by remember { mutableStateOf(false) }
-                        var mediaInputItem by remember { mutableStateOf<MediaItem?>(null) }
-                        var directMediaUrl by remember { mutableStateOf("") }
-                        var playerUrl by remember { mutableStateOf("") }
-                        var playerTitle by remember { mutableStateOf("") }
-                        var searchText by remember { mutableStateOf("") }"""
-          )
-          replace("Cima Data Extractor v1.5", "Cima Data Extractor v1.6")
-          replace(
-              """                    if (showResults && !autoExtracting) {
-                                    if (itemsFound.isEmpty()) {""",
-              """                    if (playerUrl.isNotBlank()) {
-                                    CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = "" })
-                                } else if (showResults && !autoExtracting) {
-                                    OutlinedTextField(
-                                        value = searchText,
-                                        onValueChange = { searchText = it },
-                                        label = { Text("ابحث عن فيلم") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    val visibleItems = itemsFound.filter { it.title.contains(searchText, ignoreCase = true) }
-                                    if (itemsFound.isEmpty()) {"""
-          )
-          replace(
-              """                                items(itemsFound, key = { it.url }) { item ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                                        if (item.description.isNotBlank())
-                                                            Text(item.description, style = MaterialTheme.typography.bodySmall)
-                                                        Text(item.url, style = MaterialTheme.typography.bodySmall)
-                                                        if (item.image.isNotBlank())
-                                                            Text("صورة: ${item.image}", style = MaterialTheme.typography.bodySmall)
-                                                    }
-                                                }
-                                            }""",
-              """                                items(visibleItems, key = { it.url }) { item ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                                        if (item.description.isNotBlank())
-                                                            Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            Button(onClick = {
-                                                                playerTitle = item.title
-                                                                mediaInputItem = item
-                                                                directMediaUrl = ""
-                                                            }, modifier = Modifier.weight(1f)) { Text("تشغيل برابط مباشر") }
-                                                            OutlinedButton(onClick = {
-                                                                address = item.url
-                                                                showResults = false
-                                                                webView?.loadUrl(item.url)
-                                                                status = "تم فتح صفحة الفيلم داخل المتصفح."
-                                                            }, modifier = Modifier.weight(1f)) { Text("صفحة الفيلم") }
-                                                        }
-                                                    }
-                                                }
-                                            }"""
-          )
-          replace(
-              """                    }
-                            }
-                        }
-                    }
-                }
-          
-                private const val MAX_PAGES = 50""",
-              """                    }
-                                mediaInputItem?.let { selected ->
-                                    AlertDialog(
-                                        onDismissRequest = { mediaInputItem = null },
-                                        title = { Text("تشغيل ${selected.title}") },
-                                        text = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text("أدخل رابط فيديو مباشر بصيغة MP4 أو HLS (M3U8). رابط صفحة الفيلم وحده لا يكفي للمشغل.")
-                                                OutlinedTextField(
-                                                    value = directMediaUrl,
-                                                    onValueChange = { directMediaUrl = it },
-                                                    label = { Text("رابط الفيديو المباشر") },
-                                                    singleLine = true,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                            }
-                                        },
-                                        confirmButton = {
-                                            TextButton(onClick = {
-                                                val u = directMediaUrl.trim()
-                                                if ((u.startsWith("https://") || u.startsWith("http://")) &&
-                                                    (u.contains(".mp4", true) || u.contains(".m3u8", true))) {
-                                                    playerTitle = selected.title
-                                                    playerUrl = u
-                                                    mediaInputItem = null
-                                                } else {
-                                                    status = "أدخل رابط MP4 أو M3U8 مباشرًا ومتاحًا لك."
-                                                }
-                                            }) { Text("تشغيل") }
-                                        },
-                                        dismissButton = { TextButton(onClick = { mediaInputItem = null }) { Text("إلغاء") } }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-          
-                @Composable
-                private fun CimaPlayer(url: String, title: String, onClose: () -> Unit) {
-                    val context = LocalContext.current
-                    val exoPlayer = remember(url) {
-                        ExoPlayer.Builder(context).build().apply {
-                            setMediaItem(ExoMediaItem.fromUri(url))
-                            prepare()
-                            playWhenReady = true
-                        }
-                    }
-                    DisposableEffect(exoPlayer) {
-                        onDispose { exoPlayer.release() }
-                    }
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                TextButton(onClick = onClose) { Text("إغلاق المشغل") }
-                            }
-                            AndroidView(
-                                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },
-                                update = { it.player = exoPlayer },
-                                modifier = Modifier.fillMaxWidth().height(230.dp)
-                            )
-                            Text("المشغل يدعم روابط الفيديو المباشرة المتاحة بصيغة MP4 أو HLS فقط.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-          
-                private const val MAX_PAGES = 50"""
-          )
+          rep("import androidx.compose.ui.viewinterop.AndroidView", "import androidx.compose.ui.viewinterop.AndroidView\\nimport androidx.media3.common.MediaItem as ExoMediaItem\\nimport androidx.media3.exoplayer.ExoPlayer\\nimport androidx.media3.ui.PlayerView")
+          rep("    var showResults by remember { mutableStateOf(false) }", "    var showResults by remember { mutableStateOf(false) }\\n    var mediaInputItem by remember { mutableStateOf<MediaItem?>(null) }\\n    var directMediaUrl by remember { mutableStateOf(\\\"\\\") }\\n    var playerUrl by remember { mutableStateOf(\\\"\\\") }\\n    var playerTitle by remember { mutableStateOf(\\\"\\\") }\\n    var searchText by remember { mutableStateOf(\\\"\\\") }")
+          rep("Cima Data Extractor v1.5", "Cima Data Extractor v1.6")
+          rep("                    if (showResults && !autoExtracting) {", "                    if (playerUrl.isNotBlank()) {\\n                        CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = \"\" })\\n                    } else if (showResults && !autoExtracting) {\\n                        OutlinedTextField(value = searchText, onValueChange = { searchText = it }, label = { Text(\"ابحث عن فيلم\") }, singleLine = true, modifier = Modifier.fillMaxWidth())\\n                        val visibleItems = itemsFound.filter { it.title.contains(searchText, ignoreCase = true) }")
+          rep("items(itemsFound, key = { it.url })", "items(visibleItems, key = { it.url })")
+          rep("                                            Text(item.url, style = MaterialTheme.typography.bodySmall)", "                                            Text(item.url, style = MaterialTheme.typography.bodySmall)\\n                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\\n                                                Button(onClick = { playerTitle = item.title; mediaInputItem = item; directMediaUrl = \\\"\\\" }, modifier = Modifier.weight(1f)) { Text(\\\"تشغيل برابط مباشر\\\") }\\n                                                OutlinedButton(onClick = { address = item.url; showResults = false; webView?.loadUrl(item.url); status = \\\"تم فتح صفحة الفيلم داخل المتصفح.\\\" }, modifier = Modifier.weight(1f)) { Text(\\\"صفحة الفيلم\\\") }\\n                                            }")
+          rep("                    Text(status, style = MaterialTheme.typography.bodySmall)", "                    Text(status, style = MaterialTheme.typography.bodySmall)\\n\\n                    mediaInputItem?.let { selected ->\n                        AlertDialog(\n                            onDismissRequest = { mediaInputItem = null },\n                            title = { Text(\"تشغيل ${selected.title}\") },\n                            text = {\n                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                                    Text(\"أدخل رابط فيديو مباشر بصيغة MP4 أو HLS (M3U8). رابط صفحة الفيلم وحده لا يكفي للمشغل.\")\n                                    OutlinedTextField(value = directMediaUrl, onValueChange = { directMediaUrl = it }, label = { Text(\"رابط الفيديو المباشر\") }, singleLine = true, modifier = Modifier.fillMaxWidth())\n                                }\n                            },\n                            confirmButton = {\n                                TextButton(onClick = {\n                                    val u = directMediaUrl.trim()\n                                    if ((u.startsWith(\"https://\") || u.startsWith(\"http://\")) && (u.contains(\".mp4\", true) || u.contains(\".m3u8\", true))) {\n                                        playerTitle = selected.title\n                                        playerUrl = u\n                                        mediaInputItem = null\n                                    } else status = \"أدخل رابط MP4 أو M3U8 مباشرًا ومتاحًا لك.\"\n                                }) { Text(\"تشغيل\") }\n                            },\n                            dismissButton = { TextButton(onClick = { mediaInputItem = null }) { Text(\"إلغاء\") } }\n                        )\n                    }")
+          rep("\\nprivate const val MAX_PAGES = 50", "\n@Composable\nprivate fun CimaPlayer(url: String, title: String, onClose: () -> Unit) {\n    val context = LocalContext.current\n    val exoPlayer = remember(url) {\n        ExoPlayer.Builder(context).build().apply {\n            setMediaItem(ExoMediaItem.fromUri(url))\n            prepare()\n            playWhenReady = true\n        }\n    }\n    DisposableEffect(exoPlayer) { onDispose { exoPlayer.release() } }\n    Card(Modifier.fillMaxWidth()) {\n        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))\n                TextButton(onClick = onClose) { Text(\"إغلاق المشغل\") }\n            }\n            AndroidView(\n                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },\n                update = { it.player = exoPlayer },\n                modifier = Modifier.fillMaxWidth().height(230.dp)\n            )\n            Text(\"المشغل يدعم روابط الفيديو المباشرة المتاحة بصيغة MP4 أو HLS فقط.\", style = MaterialTheme.typography.bodySmall)\n        }\n    }\n}\n\\nprivate const val MAX_PAGES = 50")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          t = g.read_text()
-          t = t.replace("versionCode = 5", "versionCode = 6").replace('versionName = "1.5"', 'versionName = "1.6"')
-          if 'media3-exoplayer' not in t:
-              t = t.replace('    implementation("androidx.compose.foundation:foundation")',
-                            '    implementation("androidx.compose.foundation:foundation")\\n    implementation("androidx.media3:media3-exoplayer:1.5.1")\\n    implementation("androidx.media3:media3-ui:1.5.1")')
+           t = g.read_text().replace("versionCode = 5", "versionCode = 6").replace('versionName = "1.5"', 'versionName = "1.6"')
+          if "media3-exoplayer" not in t:
+              t = t.replace('    implementation("androidx.compose.foundation:foundation")', '    implementation("androidx.compose.foundation:foundation")\\n    implementation("androidx.media3:media3-exoplayer:1.5.1")\\n    implementation("androidx.media3:media3-ui:1.5.1")')
           g.write_text(t)
-          Path("README.md").write_text("# Cima Data Extractor v1.6\\n\\nAndroid app using Kotlin, Jetpack Compose, WebView and AndroidX Media3.\\n\\n- Extracts public film listing entries from pages using /film/<slug> links.\\n- Saves extraction progress locally and exports JSON.\\n- Search collected titles and open film pages inside the app.\\n- Internal Media3 player for user-provided, directly accessible MP4 and HLS (M3U8) URLs.\\n\\nPlayback requires a direct stream URL the user is authorized to access. The player does not extract or bypass DRM, CAPTCHA, authentication, paywalls, or protected player sources. A film page URL is not itself a video stream URL.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v1.6\\n\\nKotlin, Jetpack Compose, WebView and AndroidX Media3. Public film listing extraction, local progress, JSON export, title search, film-page navigation and an internal player for user-provided direct MP4/HLS URLs. Playback requires an accessible authorized direct stream URL; no DRM or protected-source bypass is performed.\\n")
           PY
       - name: Verify project version and player dependency
         run: |
