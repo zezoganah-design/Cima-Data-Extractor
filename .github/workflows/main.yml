@@ -37,148 +37,148 @@ jobs:
           replace(
               "import androidx.compose.ui.viewinterop.AndroidView",
               """import androidx.compose.ui.viewinterop.AndroidView
-          import androidx.media3.common.MediaItem as ExoMediaItem
-          import androidx.media3.exoplayer.ExoPlayer
-          import androidx.media3.ui.PlayerView"""
+                    import androidx.media3.common.MediaItem as ExoMediaItem
+                    import androidx.media3.exoplayer.ExoPlayer
+                    import androidx.media3.ui.PlayerView"""
           )
           replace(
               "    var showResults by remember { mutableStateOf(false) }",
               """    var showResults by remember { mutableStateOf(false) }
-              var mediaInputItem by remember { mutableStateOf<MediaItem?>(null) }
-              var directMediaUrl by remember { mutableStateOf("") }
-              var playerUrl by remember { mutableStateOf("") }
-              var playerTitle by remember { mutableStateOf("") }
-              var searchText by remember { mutableStateOf("") }"""
+                        var mediaInputItem by remember { mutableStateOf<MediaItem?>(null) }
+                        var directMediaUrl by remember { mutableStateOf("") }
+                        var playerUrl by remember { mutableStateOf("") }
+                        var playerTitle by remember { mutableStateOf("") }
+                        var searchText by remember { mutableStateOf("") }"""
           )
           replace("Cima Data Extractor v1.5", "Cima Data Extractor v1.6")
           replace(
               """                    if (showResults && !autoExtracting) {
-                          if (itemsFound.isEmpty()) {""",
+                                    if (itemsFound.isEmpty()) {""",
               """                    if (playerUrl.isNotBlank()) {
-                          CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = "" })
-                      } else if (showResults && !autoExtracting) {
-                          OutlinedTextField(
-                              value = searchText,
-                              onValueChange = { searchText = it },
-                              label = { Text("ابحث عن فيلم") },
-                              singleLine = true,
-                              modifier = Modifier.fillMaxWidth()
-                          )
-                          val visibleItems = itemsFound.filter { it.title.contains(searchText, ignoreCase = true) }
-                          if (itemsFound.isEmpty()) {"""
+                                    CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = "" })
+                                } else if (showResults && !autoExtracting) {
+                                    OutlinedTextField(
+                                        value = searchText,
+                                        onValueChange = { searchText = it },
+                                        label = { Text("ابحث عن فيلم") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    val visibleItems = itemsFound.filter { it.title.contains(searchText, ignoreCase = true) }
+                                    if (itemsFound.isEmpty()) {"""
           )
           replace(
               """                                items(itemsFound, key = { it.url }) { item ->
-                                      Card(Modifier.fillMaxWidth()) {
-                                          Column(Modifier.padding(12.dp)) {
-                                              Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                              if (item.description.isNotBlank())
-                                                  Text(item.description, style = MaterialTheme.typography.bodySmall)
-                                              Text(item.url, style = MaterialTheme.typography.bodySmall)
-                                              if (item.image.isNotBlank())
-                                                  Text("صورة: ${item.image}", style = MaterialTheme.typography.bodySmall)
-                                          }
-                                      }
-                                  }""",
+                                                Card(Modifier.fillMaxWidth()) {
+                                                    Column(Modifier.padding(12.dp)) {
+                                                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                                        if (item.description.isNotBlank())
+                                                            Text(item.description, style = MaterialTheme.typography.bodySmall)
+                                                        Text(item.url, style = MaterialTheme.typography.bodySmall)
+                                                        if (item.image.isNotBlank())
+                                                            Text("صورة: ${item.image}", style = MaterialTheme.typography.bodySmall)
+                                                    }
+                                                }
+                                            }""",
               """                                items(visibleItems, key = { it.url }) { item ->
-                                      Card(Modifier.fillMaxWidth()) {
-                                          Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                              Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                              if (item.description.isNotBlank())
-                                                  Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                                              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                  Button(onClick = {
-                                                      playerTitle = item.title
-                                                      mediaInputItem = item
-                                                      directMediaUrl = ""
-                                                  }, modifier = Modifier.weight(1f)) { Text("تشغيل برابط مباشر") }
-                                                  OutlinedButton(onClick = {
-                                                      address = item.url
-                                                      showResults = false
-                                                      webView?.loadUrl(item.url)
-                                                      status = "تم فتح صفحة الفيلم داخل المتصفح."
-                                                  }, modifier = Modifier.weight(1f)) { Text("صفحة الفيلم") }
-                                              }
-                                          }
-                                      }
-                                  }"""
+                                                Card(Modifier.fillMaxWidth()) {
+                                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                                        if (item.description.isNotBlank())
+                                                            Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Button(onClick = {
+                                                                playerTitle = item.title
+                                                                mediaInputItem = item
+                                                                directMediaUrl = ""
+                                                            }, modifier = Modifier.weight(1f)) { Text("تشغيل برابط مباشر") }
+                                                            OutlinedButton(onClick = {
+                                                                address = item.url
+                                                                showResults = false
+                                                                webView?.loadUrl(item.url)
+                                                                status = "تم فتح صفحة الفيلم داخل المتصفح."
+                                                            }, modifier = Modifier.weight(1f)) { Text("صفحة الفيلم") }
+                                                        }
+                                                    }
+                                                }
+                                            }"""
           )
           replace(
               """                    }
-                  }
-              }
-          }
-      }
-
-      private const val MAX_PAGES = 50""",
+                            }
+                        }
+                    }
+                }
+          
+                private const val MAX_PAGES = 50""",
               """                    }
-                      mediaInputItem?.let { selected ->
-                          AlertDialog(
-                              onDismissRequest = { mediaInputItem = null },
-                              title = { Text("تشغيل ${selected.title}") },
-                              text = {
-                                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                      Text("أدخل رابط فيديو مباشر بصيغة MP4 أو HLS (M3U8). رابط صفحة الفيلم وحده لا يكفي للمشغل.")
-                                      OutlinedTextField(
-                                          value = directMediaUrl,
-                                          onValueChange = { directMediaUrl = it },
-                                          label = { Text("رابط الفيديو المباشر") },
-                                          singleLine = true,
-                                          modifier = Modifier.fillMaxWidth()
-                                      )
-                                  }
-                              },
-                              confirmButton = {
-                                  TextButton(onClick = {
-                                      val u = directMediaUrl.trim()
-                                      if ((u.startsWith("https://") || u.startsWith("http://")) &&
-                                          (u.contains(".mp4", true) || u.contains(".m3u8", true))) {
-                                          playerTitle = selected.title
-                                          playerUrl = u
-                                          mediaInputItem = null
-                                      } else {
-                                          status = "أدخل رابط MP4 أو M3U8 مباشرًا ومتاحًا لك."
-                                      }
-                                  }) { Text("تشغيل") }
-                              },
-                              dismissButton = { TextButton(onClick = { mediaInputItem = null }) { Text("إلغاء") } }
-                          )
-                      }
-                  }
-              }
-          }
-      }
-
-      @Composable
-      private fun CimaPlayer(url: String, title: String, onClose: () -> Unit) {
-          val context = LocalContext.current
-          val exoPlayer = remember(url) {
-              ExoPlayer.Builder(context).build().apply {
-                  setMediaItem(ExoMediaItem.fromUri(url))
-                  prepare()
-                  playWhenReady = true
-              }
-          }
-          DisposableEffect(exoPlayer) {
-              onDispose { exoPlayer.release() }
-          }
-          Card(Modifier.fillMaxWidth()) {
-              Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                      Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                      TextButton(onClick = onClose) { Text("إغلاق المشغل") }
-                  }
-                  AndroidView(
-                      factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },
-                      update = { it.player = exoPlayer },
-                      modifier = Modifier.fillMaxWidth().height(230.dp)
-                  )
-                  Text("المشغل يدعم روابط الفيديو المباشرة المتاحة بصيغة MP4 أو HLS فقط.", style = MaterialTheme.typography.bodySmall)
-              }
-          }
-      }
-
-      private const val MAX_PAGES = 50"""
+                                mediaInputItem?.let { selected ->
+                                    AlertDialog(
+                                        onDismissRequest = { mediaInputItem = null },
+                                        title = { Text("تشغيل ${selected.title}") },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text("أدخل رابط فيديو مباشر بصيغة MP4 أو HLS (M3U8). رابط صفحة الفيلم وحده لا يكفي للمشغل.")
+                                                OutlinedTextField(
+                                                    value = directMediaUrl,
+                                                    onValueChange = { directMediaUrl = it },
+                                                    label = { Text("رابط الفيديو المباشر") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                val u = directMediaUrl.trim()
+                                                if ((u.startsWith("https://") || u.startsWith("http://")) &&
+                                                    (u.contains(".mp4", true) || u.contains(".m3u8", true))) {
+                                                    playerTitle = selected.title
+                                                    playerUrl = u
+                                                    mediaInputItem = null
+                                                } else {
+                                                    status = "أدخل رابط MP4 أو M3U8 مباشرًا ومتاحًا لك."
+                                                }
+                                            }) { Text("تشغيل") }
+                                        },
+                                        dismissButton = { TextButton(onClick = { mediaInputItem = null }) { Text("إلغاء") } }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+          
+                @Composable
+                private fun CimaPlayer(url: String, title: String, onClose: () -> Unit) {
+                    val context = LocalContext.current
+                    val exoPlayer = remember(url) {
+                        ExoPlayer.Builder(context).build().apply {
+                            setMediaItem(ExoMediaItem.fromUri(url))
+                            prepare()
+                            playWhenReady = true
+                        }
+                    }
+                    DisposableEffect(exoPlayer) {
+                        onDispose { exoPlayer.release() }
+                    }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                TextButton(onClick = onClose) { Text("إغلاق المشغل") }
+                            }
+                            AndroidView(
+                                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },
+                                update = { it.player = exoPlayer },
+                                modifier = Modifier.fillMaxWidth().height(230.dp)
+                            )
+                            Text("المشغل يدعم روابط الفيديو المباشرة المتاحة بصيغة MP4 أو HLS فقط.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+          
+                private const val MAX_PAGES = 50"""
           )
           p.write_text(s)
           g = Path("app/build.gradle.kts")
