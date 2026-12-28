@@ -385,7 +385,7 @@ class MainActivity : Activity() {
             "(function(){return window.__cimaTakeLastFilmUrl ? window.__cimaTakeLastFilmUrl() : '';})()"
         ) { rawResult ->
             val candidate = runCatching {
-                org.json.JSONTokener(rawResult ?: "\"\\"").nextValue() as? String
+                org.json.JSONTokener(rawResult ?: "null").nextValue() as? String
             }.getOrNull()
             if (!candidate.isNullOrBlank() && isFilmDetailsUrl(candidate)) {
                 onResult(candidate)
