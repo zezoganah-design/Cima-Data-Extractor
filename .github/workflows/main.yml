@@ -888,7 +888,7 @@ jobs:
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
           if "import java.net.HttpURLConnection" not in s:
-              s = s.replace("import android.webkit.CookieManager", "import android.webkit.CookieManager\\nimport java.net.HttpURLConnection\\nimport java.net.URL", 1)
+              s = s.replace("import android.webkit.CookieManager", "import android.webkit.CookieManager\nimport java.net.HttpURLConnection\nimport java.net.URL", 1)
           anchor = '                    Text(status, style = MaterialTheme.typography.bodySmall)'
           if 'اختبار اتصال الموقع' not in s:
               if anchor not in s: raise SystemExit("Status UI anchor missing")
