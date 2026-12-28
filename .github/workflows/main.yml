@@ -777,7 +777,7 @@ jobs:
           s = s.replace("Cima Data Extractor v2.5", "Cima Data Extractor v2.7")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.8"')
+          gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.9"')
           g.write_text(gs)
           Path("README.md").write_text("""# Cima Data Extractor v2.7
 
@@ -834,9 +834,56 @@ jobs:
           g.write_text(gs)
           Path("README.md").write_text("# Cima Data Extractor v2.8\n\nHandles JavaScript-created popup windows by routing ordinary HTTP/HTTPS navigations into the main WebView. Keeps TLS validation enabled and retains main-frame network diagnostics. Does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.\n")
           PY
+      - name: Add detailed visible WebView diagnostics v2.9
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          s = s.replace('    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }',
+                        '    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }\\n    var diagnostic by remember { mutableStateOf("لم يبدأ فحص الاتصال بعد.") }', 1)
+          s = s.replace('                    Text(status, style = MaterialTheme.typography.bodySmall)',
+                        '                    Text(status, style = MaterialTheme.typography.bodySmall)\\n                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)',
+                        1)
+          old = '''                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                            super.onReceivedError(view, request, error)
+                                            if (request.isForMainFrame) {
+                                                address = request.url.toString()
+                                                status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
+                                            }
+                                        }'''
+          new = '''                                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                            super.onPageStarted(view, url, favicon)
+                                            diagnostic = "بدأ الاتصال بالصفحة الرئيسية: $url"
+                                        }
+                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                            super.onReceivedError(view, request, error)
+                                            if (request.isForMainFrame) {
+                                                address = request.url.toString()
+                                                val packageInfo = WebView.getCurrentWebViewPackage()
+                                                val webViewVersion = packageInfo?.versionName ?: "غير معروف"
+                                                diagnostic = "فشل إطار الصفحة الرئيسي؛ URL=${request.url}; errorCode=${error.errorCode}; description=${error.description}; WebView=${packageInfo?.packageName ?: "غير معروف"} / $webViewVersion; view.url=${view.url}"
+                                                status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
+                                            }
+                                        }'''
+          if old not in s: raise SystemExit("Main-frame error callback anchor not found")
+          s = s.replace(old, new, 1)
+          old_http = '''                                                status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."'''
+          new_http = '''                                                diagnostic = "استجابة HTTP للصفحة الرئيسية: URL=${request.url}; HTTP=${errorResponse.statusCode}; reason=${errorResponse.reasonPhrase}; WebView=${WebView.getCurrentWebViewPackage()?.versionName ?: "غير معروف"}"
+                                                status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."'''
+          if old_http not in s: raise SystemExit("HTTP diagnostic anchor not found")
+          s = s.replace(old_http, new_http, 1)
+          s = s.replace("Cima Data Extractor v2.8", "Cima Data Extractor v2.9", 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 18', 'versionCode = 19').replace('versionName = "2.9"', 'versionName = "2.9"')
+          g.write_text(gs)
+          Path("README.md").write_text("# Cima Data Extractor v2.9\\n\\nAdds a persistent diagnostic line for main-frame WebView navigation, including the failing URL, Android WebView error code and description, and installed WebView package/version. No cookies or authorization headers are displayed.\\n")
+          PY
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "2.8"' app/build.gradle.kts
+          grep 'versionName = "2.9"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -845,14 +892,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.8
         run: |
-          grep 'versionName = "2.8"' app/build.gradle.kts
+          grep 'versionName = "2.9"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "2.8"' app/build.gradle.kts
+          grep 'versionName = "2.9"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -860,12 +907,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.8
+          name: Cima-Data-Extractor-APK-v2.9
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.8
+          name: Cima-Data-Extractor-Source-v2.9
           path: |
             app/src/
             app/build.gradle.kts
