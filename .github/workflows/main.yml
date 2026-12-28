@@ -825,14 +825,14 @@ jobs:
               "}",
               "CookieManager.getInstance().setAcceptCookie(true)"
           ]
-          replacement = "\\n".join(indent + line for line in lines)
+          replacement = "\n".join(indent + line for line in lines)
           s = s[:m.start()] + replacement + s[m.end():]
           s = s.replace("Cima Data Extractor v2.7", "Cima Data Extractor v2.8")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
           gs = g.read_text().replace("versionCode = 17", "versionCode = 18")
           g.write_text(gs)
-          Path("README.md").write_text("# Cima Data Extractor v2.8\\n\\nHandles JavaScript-created popup windows by routing ordinary HTTP/HTTPS navigations into the main WebView. Keeps TLS validation enabled and retains main-frame network diagnostics. Does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v2.8\n\nHandles JavaScript-created popup windows by routing ordinary HTTP/HTTPS navigations into the main WebView. Keeps TLS validation enabled and retains main-frame network diagnostics. Does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
