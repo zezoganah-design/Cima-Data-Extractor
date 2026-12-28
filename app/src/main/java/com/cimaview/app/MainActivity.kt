@@ -60,12 +60,24 @@ class MainActivity : Activity() {
         toolbar.addView(backButton)
         toolbar.addView(homeButton)
         toolbar.addView(chromeButton)
+        val copyStatusButton = Button(this).apply {
+            text = "نسخ التشخيص"
+            setOnClickListener {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CimaView diagnostic", status.text))
+                text = "تم النسخ"
+            }
+        }
+        toolbar.addView(copyStatusButton)
 
         status = TextView(this).apply {
             text = "CimaView — يتم تجهيز المتصفح الداخلي"
             setTextColor(Color.LTGRAY)
             textSize = 12f
-            setPadding(12, 6, 12, 6)
+            setPadding(12, 10, 12, 10)
+            minHeight = 64
+            maxLines = 4
+            setTextIsSelectable(true)
             setBackgroundColor(Color.rgb(12, 12, 12))
         }
 
@@ -145,7 +157,7 @@ class MainActivity : Activity() {
                     }
 
                     override fun onPageFinished(v: WebView, url: String) {
-                        status.text = "اكتمل التحميل: " + url
+                        status.text = "اكتمل تحميل النافذة: " + url
                     }
 
                     override fun onReceivedError(
@@ -176,12 +188,12 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                status.text = "CimaView — جارٍ تحميل الصفحة"
+                status.text = "جارٍ تحميل الرابط: " + url
                 chromeButton.visibility = View.GONE
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                status.text = "CimaView — تم تحميل الصفحة"
+                status.text = "اكتمل تحميل الرابط: " + url
             }
 
             override fun onReceivedError(
@@ -190,14 +202,14 @@ class MainActivity : Activity() {
                 error: android.webkit.WebResourceError
             ) {
                 if (request.isForMainFrame) {
-                    status.text = "تعذر تحميل الموقع داخل المتصفح الداخلي. يمكنك فتحه عبر Chrome."
+                    status.text = "تعذر تحميل الرابط: " + request.url + " | " + error.errorCode + ": " + error.description
                     chromeButton.visibility = View.VISIBLE
                 }
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
                 handler.cancel()
-                status.text = "تعذر التحقق من أمان اتصال الموقع."
+                status.text = "تعذر التحقق من أمان الرابط: " + view.url
                 chromeButton.visibility = View.VISIBLE
             }
         }
