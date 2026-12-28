@@ -743,48 +743,34 @@ jobs:
           import android.webkit.SslErrorHandler
           import android.net.http.SslError
           import android.webkit.CookieManager""", 1)
-          anchor = """                                    settings.loadsImagesAutomatically = true
-                                    webViewClient = object : WebViewClient() {"""
-          replacement = """                                    settings.loadsImagesAutomatically = true
-                                    settings.javaScriptCanOpenWindowsAutomatically = true
-                                    CookieManager.getInstance().setAcceptCookie(true)
-                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                    webViewClient = object : WebViewClient() {
-                                        override fun onReceivedError(
-                                            view: WebView,
-                                            request: WebResourceRequest,
-                                            error: WebResourceError
-                                        ) {
-                                            super.onReceivedError(view, request, error)
-                                            if (request.isForMainFrame) {
-                                                address = request.url.toString()
-                                                status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
-                                            }
-                                        }
-
-                                        override fun onReceivedHttpError(
-                                            view: WebView,
-                                            request: WebResourceRequest,
-                                            errorResponse: WebResourceResponse
-                                        ) {
-                                            super.onReceivedHttpError(view, request, errorResponse)
-                                            if (request.isForMainFrame) {
-                                                address = request.url.toString()
-                                                status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."
-                                            }
-                                        }
-
-                                        override fun onReceivedSslError(
-                                            view: WebView,
-                                            handler: SslErrorHandler,
-                                            error: SslError
-                                        ) {
-                                            handler.cancel()
-                                            status = "تعذر التحقق من شهادة أمان الموقع؛ تم إيقاف التحميل لحماية الاتصال."
-                                        }"""
-          if anchor not in s:
-              raise SystemExit("WebView setup anchor not found")
-          s = s.replace(anchor, replacement, 1)
+          import re
+          pattern = r'(?m)^(\s*)settings\.loadsImagesAutomatically = true\s*\n\1webViewClient = object : WebViewClient\(\) \{'
+          replacement = r'''\1settings.loadsImagesAutomatically = true
+          \1settings.javaScriptCanOpenWindowsAutomatically = true
+          \1CookieManager.getInstance().setAcceptCookie(true)
+          \1CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+          \1webViewClient = object : WebViewClient() {
+          \1    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+          \1        super.onReceivedError(view, request, error)
+          \1        if (request.isForMainFrame) {
+          \1            address = request.url.toString()
+          \1            status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
+          \1        }
+          \1    }
+          \1    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+          \1        super.onReceivedHttpError(view, request, errorResponse)
+          \1        if (request.isForMainFrame) {
+          \1            address = request.url.toString()
+          \1            status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."
+          \1        }
+          \1    }
+          \1    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+          \1        handler.cancel()
+          \1        status = "تعذر التحقق من شهادة أمان الموقع؛ تم إيقاف التحميل لحماية الاتصال."
+          \1    }'''
+          s, n = re.subn(pattern, lambda m: replacement.replace(r'\1', m.group(1)), s, count=1)
+          if n != 1:
+              raise SystemExit("WebView setup anchor not found (regex)")
           s = s.replace("Cima Data Extractor v2.5", "Cima Data Extractor v2.6")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
