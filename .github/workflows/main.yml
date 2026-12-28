@@ -731,7 +731,7 @@ jobs:
           sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.5/g' .github/workflows/main.yml
       - name: Verify project version and player dependency
         run: |
-          grep 'versionName = "2.4"' app/build.gradle.kts
+          grep 'versionName = "2.5"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
