@@ -664,39 +664,21 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
-          def once(old, new):
-              global s
-              if old not in s:
-                  raise SystemExit("Missing v2.5 patch anchor: " + old[:120])
-              s = s.replace(old, new, 1)
-          once(
-              '''val isFilmDetailsPage = currentUri.host == filmUri.host &&
-                                                    (currentUri.path ?: "").trimEnd('/') == (filmUri.path ?: "").trimEnd('/')''',
-              '''val isFilmDetailsPage = currentUri.host == filmUri.host &&
-                                                    Regex("^/film/[^/]+/?$").matches(currentUri.path ?: "")'''
-          )
-          once(
-              '''if (!classification.optBoolean("serverPage")) {''',
-              '''if (!classification.optBoolean("serverPage") && !(currentUri.path ?: "").startsWith("/watch/")) {'''
-          )
-          old = '''                        Button(onClick = {
-                            val wv = webView
-                            if (wv == null) {
-                                status = "انتظر تحميل الصفحة أولًا."
-                            } else {
-                                collected.clear()
-                                visitedPages.clear()
-                                pagesScanned = 0
-                                itemsFound = emptyList()
-                                showResults = true
-                                autoExtracting = true
-                                status = "بدأ الاستخراج التلقائي..."
-                                extractCurrentPage?.invoke(wv)
-                            }
-                        }, enabled = !autoExtracting, modifier = Modifier.weight(1f)) {'''
-          new = '''                        Button(onClick = {
+          s, n = re.subn(
+              r'val isFilmDetailsPage = currentUri\.host == filmUri\.host &&\s*\(currentUri\.path \?: ""\)\.trimEnd\(\) == \(filmUri\.path \?: ""\)\.trimEnd\(\)',
+              'val isFilmDetailsPage = currentUri.host == filmUri.host && Regex("^/film/[^/]+/?$").matches(currentUri.path ?: "")',
+              s, count=1)
+          if n != 1: raise SystemExit("Could not patch film-page URL classifier")
+          s, n = re.subn(
+              r'if \(!classification\.optBoolean\("serverPage"\)\) \{',
+              'if (!classification.optBoolean("serverPage") && !(currentUri.path ?: "").startsWith("/watch/")) {',
+              s, count=1)
+          if n != 1: raise SystemExit("Could not patch watch-page server classification")
+          pattern = r'Button\(onClick = \{\s*val wv = webView.*?\}, enabled = !autoExtracting, modifier = Modifier\.weight\(1f\)\) \{'
+          replacement = '''Button(onClick = {
                             val wv = webView
                             if (wv == null) {
                                 status = "انتظر تحميل الصفحة أولًا."
@@ -727,7 +709,8 @@ jobs:
                                 }
                             }
                         }, enabled = !autoExtracting, modifier = Modifier.weight(1f)) {'''
-          once(old, new)
+          s, n = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.S)
+          if n != 1: raise SystemExit("Could not patch the start-extraction button")
           s = s.replace("Cima Data Extractor v2.4", "Cima Data Extractor v2.5")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
@@ -736,7 +719,7 @@ jobs:
           Path("README.md").write_text("""# Cima Data Extractor v2.5
 
           Detects direct /watch/ pages as playback/server pages rather than film-list pages.
-          The start button now routes /watch/ URLs into the server/player inspection flow.
+          The start button routes /watch/ URLs into the server/player inspection flow.
           It extracts only publicly exposed direct media URLs and does not bypass DRM,
           login, CAPTCHA, paywalls, or protected streams.
           """)
