@@ -919,7 +919,7 @@ jobs:
               s = s.replace(anchor, anchor + addition, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.1"')
+          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.2"')
           g.write_text(gs)
           PY
       - name: Add comparative connection diagnostics v3.1
@@ -973,12 +973,69 @@ jobs:
               s = s.replace(anchor, addition + "\n" + anchor, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 20', 'versionCode = 21').replace('versionName = "3.1"', 'versionName = "3.1"')
+          gs = g.read_text().replace('versionCode = 20', 'versionCode = 21').replace('versionName = "3.2"', 'versionName = "3.2"')
           g.write_text(gs)
+          PY
+      - name: Add DNS and TLS diagnostics v3.2
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          imports = """import java.net.InetAddress
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import javax.net.ssl.SSLSocket
+          import javax.net.ssl.SSLSocketFactory
+          import java.security.cert.X509Certificate"""
+          if "import javax.net.ssl.SSLSocketFactory" not in s:
+              s = s.replace("import java.net.URL", "import java.net.URL\n" + imports, 1)
+          anchor = '                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)'
+          if "فحص DNS وTLS للموقع" not in s:
+              button = '''
+                    Button(onClick = {
+                        diagnostic = "جارٍ فحص DNS وعنوان IP ومصافحة TLS..."
+                        Thread {
+                            val host = "cimaa4u.live"
+                            val dns = try {
+                                InetAddress.getAllByName(host).joinToString(" | ") { it.hostAddress }
+                            } catch (e: Exception) {
+                                "DNS ERROR: ${e.javaClass.simpleName}: ${e.message}"
+                            }
+                            val tls = try {
+                                val raw = Socket()
+                                raw.connect(InetSocketAddress(host, 443), 10000)
+                                raw.soTimeout = 10000
+                                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                                    .createSocket(raw, host, 443, true) as SSLSocket
+                                try {
+                                    ssl.soTimeout = 10000
+                                    ssl.startHandshake()
+                                    val cert = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
+                                    "TLS OK: protocol=${ssl.session.protocol}; cipher=${ssl.session.cipherSuite}; subject=${cert?.subjectX500Principal?.name ?: "-"}; issuer=${cert?.issuerX500Principal?.name ?: "-"}; validUntil=${cert?.notAfter ?: "-"}"
+                                } finally {
+                                    ssl.close()
+                                }
+                            } catch (e: Exception) {
+                                "TLS ERROR: ${e.javaClass.simpleName}: ${e.message}"
+                            }
+                            val result = "DNS/IP: $dns\\n$tls"
+                            (context as? android.app.Activity)?.runOnUiThread { diagnostic = result }
+                        }.start()
+                    }) { Text("فحص DNS وTLS للموقع") }
+              '''
+              if anchor not in s: raise SystemExit("Diagnostic UI anchor missing")
+              s = s.replace(anchor, button + "\n" + anchor, 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 21', 'versionCode = 22').replace('versionName = "3.2"', 'versionName = "3.2"')
+          g.write_text(gs)
+          Path("README.md").write_text("# Cima Data Extractor v3.2\\n\\nAdds DNS resolution and verified TLS handshake diagnostics for the site. Certificate validation remains enabled.\\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "3.1"' app/build.gradle.kts
+          grep 'versionName = "3.2"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -987,14 +1044,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.9
         run: |
-          grep 'versionName = "3.1"' app/build.gradle.kts
+          grep 'versionName = "3.2"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "3.1"' app/build.gradle.kts
+          grep 'versionName = "3.2"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -1002,12 +1059,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v3.1
+          name: Cima-Data-Extractor-APK-v3.2
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v3.1
+          name: Cima-Data-Extractor-Source-v3.2
           path: |
             app/src/
             app/build.gradle.kts
