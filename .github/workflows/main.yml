@@ -20,8 +20,8 @@ jobs:
           name: Cima-Data-Extractor-Source-v1.4
           path: ./source-artifact
           repo: ${{ github.repository }}
-      - name: Extract v1.5 project
-        run: unzip -o source-artifact/Cima-Data-Extractor-Source-v1.4.zip -d .
+      - name: Place v1.5 project files
+        run: cp -a source-artifact/. .
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
