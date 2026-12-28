@@ -99,7 +99,7 @@ jobs:
                               mediaInputItem?.let { selected ->
                                   AlertDialog(
                                       onDismissRequest = { mediaInputItem = null },
-                                      title = { Text("تشغيل \${selected.title}") },
+                                      title = { Text("تشغيل ${selected.title}") },
                                       text = {
                                           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                               Text("أدخل رابط فيديو مباشر بصيغة MP4 أو HLS (M3U8). رابط صفحة الفيلم وحده لا يكفي للمشغل.")
