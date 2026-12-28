@@ -880,6 +880,48 @@ jobs:
           g.write_text(gs)
           Path("README.md").write_text("# Cima Data Extractor v2.9\n\nVisible WebView main-frame diagnostics.\n")
           PY
+      - name: Add native HTTPS connection probe v3.0
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          if "import java.net.HttpURLConnection" not in s:
+              s = s.replace("import android.webkit.CookieManager", "import android.webkit.CookieManager\\nimport java.net.HttpURLConnection\\nimport java.net.URL", 1)
+          anchor = '                    Text(status, style = MaterialTheme.typography.bodySmall)'
+          if 'اختبار اتصال الموقع' not in s:
+              if anchor not in s: raise SystemExit("Status UI anchor missing")
+              addition = '''
+                    Button(onClick = {
+                        diagnostic = "جارٍ اختبار اتصال HTTPS خارج WebView..."
+                        Thread {
+                            var connection: HttpURLConnection? = null
+                            val result = try {
+                                connection = (URL("https://cimaa4u.live/").openConnection() as HttpURLConnection).apply {
+                                    connectTimeout = 15000
+                                    readTimeout = 15000
+                                    instanceFollowRedirects = true
+                                    requestMethod = "GET"
+                                    setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(context))
+                                }
+                                val code = connection.responseCode
+                                "نجح اتصال Android HTTP: HTTP=$code; URL=${connection.url}; type=${connection.contentType}"
+                            } catch (e: Exception) {
+                                "فشل اتصال Android HTTP: ${e.javaClass.simpleName}: ${e.message}"
+                            } finally {
+                                connection?.disconnect()
+                            }
+                            (context as? android.app.Activity)?.runOnUiThread { diagnostic = result }
+                        }.start()
+                    }) { Text("اختبار اتصال الموقع") }
+              '''
+              s = s.replace(anchor, anchor + addition, 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.0"')
+          g.write_text(gs)
+          PY
       - name: Verify project version and popup handling v2.8
         run: |
           grep 'versionName = "2.9"' app/build.gradle.kts
@@ -906,12 +948,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.9
+          name: Cima-Data-Extractor-APK-v3.0
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.9
+          name: Cima-Data-Extractor-Source-v3.0
           path: |
             app/src/
             app/build.gradle.kts
