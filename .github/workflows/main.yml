@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v2.5
+name: Build Cima Data Extractor APK v2.7
 
 on:
   workflow_dispatch:
@@ -729,13 +729,17 @@ jobs:
           sed -i 's/v2.1/v2.4/g' README.md
           sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.5/g' .github/workflows/main.yml
           sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.5/g' .github/workflows/main.yml
-      - name: Add WebView loading diagnostics v2.6
+      - name: Add WebView loading diagnostics v2.7
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
+          s = s.replace("settings.loadsImagesAutomatically = true", """settings.loadsImagesAutomatically = true
+          settings.userAgentString = android.webkit.WebSettings.getDefaultUserAgent(context)
+              .replace("; wv", "")
+              .replace("Version/4.0 ", "")""", 1)
           s = s.replace("import android.webkit.WebViewClient", """import android.webkit.WebViewClient
           import android.webkit.WebResourceRequest
           import android.webkit.WebResourceError
@@ -771,25 +775,27 @@ jobs:
           s, n = re.subn(pattern, lambda m: replacement.replace(r'\1', m.group(1)), s, count=1)
           if n != 1:
               raise SystemExit("WebView setup anchor not found (regex)")
-          s = s.replace("Cima Data Extractor v2.5", "Cima Data Extractor v2.6")
+          s = s.replace("Cima Data Extractor v2.5", "Cima Data Extractor v2.7")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 15', 'versionCode = 16').replace('versionName = "2.5"', 'versionName = "2.6"')
+          gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.7"')
           g.write_text(gs)
           Path("README.md").write_text("""# Cima Data Extractor v2.6
 
           Adds main-frame WebView network, HTTP and TLS diagnostics, enables site cookies,
-          and reports loading failures in the app status area. TLS validation remains enabled.
-          Public media extraction remains limited to directly exposed, accessible sources.
+          and uses Android’s default browser user agent with embedded-WebView markers removed.
+          TLS validation remains enabled. Public media extraction remains limited to directly
+          exposed, accessible sources.
           """)
           PY
-      - name: Verify project version and WebView diagnostics
+      - name: Verify project version and WebView diagnostics v2.7
         run: |
           grep 'versionName = "2.6"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
+          grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
-      - name: Verify project version and player dependency
+      - name: Verify project version and player dependency v2.7
         run: |
           grep 'versionName = "2.6"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
