@@ -919,12 +919,66 @@ jobs:
               s = s.replace(anchor, anchor + addition, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.0"')
+          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.1"')
+          g.write_text(gs)
+          PY
+      - name: Add comparative connection diagnostics v3.1
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          anchor = '                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)'
+          addition = '''
+                    Button(onClick = {
+                        diagnostic = "بدء مقارنة الاتصال: Google وCima مع User-Agent التطبيق وChrome..."
+                        Thread {
+                            val chromeUa = "Mozilla/5.0 (Linux; Android " + android.os.Build.VERSION.RELEASE + "; " + android.os.Build.MODEL + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+                            fun probe(url: String, ua: String): String {
+                                var conn: HttpURLConnection? = null
+                                val started = System.currentTimeMillis()
+                                return try {
+                                    conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                                        connectTimeout = 12000
+                                        readTimeout = 12000
+                                        instanceFollowRedirects = true
+                                        requestMethod = "GET"
+                                        setRequestProperty("User-Agent", ua)
+                                        setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                                        setRequestProperty("Accept-Language", "ar,en-US;q=0.9,en;q=0.8")
+                                        setRequestProperty("Connection", "close")
+                                    }
+                                    val code = conn.responseCode
+                                    val elapsed = System.currentTimeMillis() - started
+                                    "${URL(url).host}: HTTP=$code, النهائي=${conn.url}, الوقت=${elapsed}ms, Server=${conn.getHeaderField("Server") ?: "-"}"
+                                } catch (e: Exception) {
+                                    "${URL(url).host}: ${e.javaClass.simpleName}: ${e.message}, الوقت=${System.currentTimeMillis() - started}ms"
+                                } finally {
+                                    conn?.disconnect()
+                                }
+                            }
+                            val appUa = android.webkit.WebSettings.getDefaultUserAgent(context)
+                            val result = listOf(
+                                "Google/UA التطبيق: " + probe("https://www.google.com/", appUa),
+                                "Cima/UA التطبيق: " + probe("https://cimaa4u.live/", appUa),
+                                "Cima/UA Chrome: " + probe("https://cimaa4u.live/", chromeUa)
+                            ).joinToString("\\n")
+                            (context as? android.app.Activity)?.runOnUiThread { diagnostic = result }
+                        }.start()
+                    }) { Text("مقارنة اتصال Google وCima") }
+          '''
+          if anchor not in s: raise SystemExit("Diagnostic UI anchor missing")
+          if "مقارنة اتصال Google وCima" not in s:
+              s = s.replace(anchor, addition + "\n" + anchor, 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 20', 'versionCode = 21').replace('versionName = "3.1"', 'versionName = "3.1"')
           g.write_text(gs)
           PY
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "3.0"' app/build.gradle.kts
+          grep 'versionName = "3.1"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -933,14 +987,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.9
         run: |
-          grep 'versionName = "3.0"' app/build.gradle.kts
+          grep 'versionName = "3.1"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "3.0"' app/build.gradle.kts
+          grep 'versionName = "3.1"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -948,12 +1002,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v3.0
+          name: Cima-Data-Extractor-APK-v3.1
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v3.0
+          name: Cima-Data-Extractor-Source-v3.1
           path: |
             app/src/
             app/build.gradle.kts
