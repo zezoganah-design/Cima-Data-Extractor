@@ -268,10 +268,22 @@ class MainActivity : Activity() {
               window.__cimaClickTrackerInstalled = true;
               window.__cimaLastAction = null;
               window.__cimaLastActionAt = 0;
+              window.__cimaLastFilmUrl = null;
 
               function rememberAction(e) {
                 var node = e.target;
                 if (!node) return;
+                var anchor = node.closest ? node.closest('a[href]') : null;
+                if (anchor && anchor.href) {
+                  try {
+                    var candidate = new URL(anchor.href, location.href);
+                    if ((candidate.hostname === 'cimaa4u.live' || candidate.hostname === 'www.cimaa4u.live') &&
+                        candidate.pathname.indexOf('/film/') === 0) {
+                      window.__cimaLastFilmUrl = candidate.href;
+                      window.__cimaLastActionAt = Date.now();
+                    }
+                  } catch (ignored) {}
+                }
                 var clickable = node.closest
                   ? node.closest('a,button,input,select,textarea,[role="button"],[onclick],[tabindex]')
                   : null;
@@ -287,8 +299,20 @@ class MainActivity : Activity() {
               document.addEventListener('click', rememberAction, true);
 
               window.__cimaReplayLastAction = function() {
-                var el = window.__cimaLastAction;
                 var age = Date.now() - (window.__cimaLastActionAt || 0);
+                var filmUrl = window.__cimaLastFilmUrl;
+                if (filmUrl && age <= 5000) {
+                  try {
+                    var target = new URL(filmUrl, location.href);
+                    if ((target.hostname === 'cimaa4u.live' || target.hostname === 'www.cimaa4u.live') &&
+                        target.pathname.indexOf('/film/') === 0) {
+                      window.__cimaLastFilmUrl = null;
+                      location.assign(target.href);
+                      return true;
+                    }
+                  } catch (ignored) {}
+                }
+                var el = window.__cimaLastAction;
                 if (!el || !el.isConnected || age > 5000 || el.__cimaReplayed) return false;
                 el.__cimaReplayed = true;
                 setTimeout(function() {
