@@ -45,9 +45,9 @@ jobs:
           g = Path("app/build.gradle.kts")
           t = g.read_text().replace("versionCode = 5", "versionCode = 6").replace('versionName = "1.5"', 'versionName = "1.6"')
           if "media3-exoplayer" not in t:
-              t = t.replace('    implementation("androidx.compose.foundation:foundation")', '    implementation("androidx.compose.foundation:foundation")\\n    implementation("androidx.media3:media3-exoplayer:1.5.1")\\n    implementation("androidx.media3:media3-ui:1.5.1")')
+              t = t.replace('    implementation("androidx.compose.foundation:foundation")', '    implementation("androidx.compose.foundation:foundation")\n    implementation("androidx.media3:media3-exoplayer:1.5.1")\n    implementation("androidx.media3:media3-ui:1.5.1")')
           g.write_text(t)
-          Path("README.md").write_text("# Cima Data Extractor v1.6\\n\\nKotlin, Jetpack Compose, WebView and AndroidX Media3. Public film listing extraction, local progress, JSON export, title search, film-page navigation and an internal player for user-provided direct MP4/HLS URLs. Playback requires an accessible authorized direct stream URL; no DRM or protected-source bypass is performed.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v1.6\n\nKotlin, Jetpack Compose, WebView and AndroidX Media3. Public film listing extraction, local progress, JSON export, title search, film-page navigation and an internal player for user-provided direct MP4/HLS URLs. Playback requires an accessible authorized direct stream URL; no DRM or protected-source bypass is performed.\n")
           PY
       - name: Verify project version and player dependency
         run: |
