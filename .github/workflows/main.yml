@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v2.3
+name: Build Cima Data Extractor APK v2.4
 
 on:
   workflow_dispatch:
@@ -443,7 +443,7 @@ jobs:
           """)
           PY
 
-      - name: Apply v2.3 automatic ad-return retry
+      - name: Apply v2.4 automatic ad-return retry
         shell: bash
         run: |
           python3 - <<'PY'
@@ -541,7 +541,7 @@ jobs:
                         '    var pendingMediaLookupItem by remember { mutableStateOf<MediaItem?>(null) }\n    var filmPageUrl by remember { mutableStateOf("") }\n    var watchClickCount by remember { mutableIntStateOf(0) }')
           s = s.replace('                                            pendingMediaLookupItem = item\n                                            address = item.url',
                         '                                            pendingMediaLookupItem = item\n                                            filmPageUrl = item.url\n                                            watchClickCount = 0\n                                            address = item.url')
-          s = s.replace('Cima Data Extractor v2.1', 'Cima Data Extractor v2.3')
+          s = s.replace('Cima Data Extractor v2.1', 'Cima Data Extractor v2.4')
           classify = '''private val PAGE_CLASSIFY_SCRIPT = """
           (function() {
             const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
@@ -576,9 +576,9 @@ jobs:
             const norm = s =>''', 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gradle = g.read_text().replace('versionCode = 11', 'versionCode = 13').replace('versionName = "2.1"', 'versionName = "2.3"')
+          gradle = g.read_text().replace('versionCode = 11', 'versionCode = 13').replace('versionName = "2.1"', 'versionName = "2.4"')
           g.write_text(gradle)
-          Path("README.md").write_text("""# Cima Data Extractor v2.3
+          Path("README.md").write_text("""# Cima Data Extractor v2.4
           
           Adds automatic return/retry for intermediate advertising pages during the public
           film-to-server navigation flow. It retries up to eight times and proceeds only
@@ -586,14 +586,87 @@ jobs:
           paywalls, cross-origin browser restrictions, or protected streams.
           """)
           PY
-      - name: Set release labels v2.3
+      - name: Improve server scanning diagnostics v2.4
+        shell: bash
         run: |
-          sed -i 's/v2.1/v2.3/g' README.md
-          sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.3/g' .github/workflows/main.yml
-          sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.3/g' .github/workflows/main.yml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          start = s.index('private val SERVER_AUTOMATION_SCRIPT = """')
+          end = s.index('""".trimIndent()', start) + len('""".trimIndent()')
+          script = r'''private val SERVER_AUTOMATION_SCRIPT = """
+          (function() {
+            const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)) &&
+              getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none";
+            const media = new Set();
+            const addMedia = value => {
+              if (!value) return;
+              try {
+                const u = new URL(value, document.baseURI);
+                if (/^https?:$/i.test(u.protocol) && /\.(mp4|m3u8)(?:$|[?#])/i.test(u.href)) media.add(u.href);
+              } catch (_) {}
+            };
+            document.querySelectorAll("video,audio,source").forEach(el => {
+              addMedia(el.currentSrc || el.src || el.getAttribute("src"));
+            });
+            document.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"],meta[name="twitter:player:stream"]').forEach(el => addMedia(el.content));
+            try { performance.getEntriesByType("resource").forEach(e => addMedia(e.name)); } catch (_) {}
+            const found = Array.from(media);
+            if (found.length) return {url:found[0], clicked:false, mediaCount:found.length};
+            const frames = Array.from(document.querySelectorAll("iframe")).filter(visible).map(f => f.src || f.getAttribute("data-src") || "");
+            const selectors = 'a,button,[role="button"],[data-server],.server,.server-item,.server-tab,.servers a';
+            const candidates = Array.from(document.querySelectorAll(selectors)).filter((el, i, all) => {
+              if (!visible(el)) return false;
+              if (all.indexOf(el) !== i) return false;
+              const label = ((el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "") + " " +
+                (el.className || "") + " " + (el.id || "") + " " + (el.href || "")).replace(/\s+/g," ").trim();
+              return label.length > 0 && label.length < 120 &&
+                /server|سيرفر|مشغل|مشاهدة|مشاهده|watch|vidsrc|vid\s*\d|stream|embed/i.test(label);
+            });
+            const idx = __SERVER_INDEX__;
+            if (candidates[idx]) {
+              const el = candidates[idx];
+              const selected = (el.innerText || el.getAttribute("aria-label") || el.href || "").trim().slice(0,80);
+              el.click();
+              return {url:"", clicked:true, count:candidates.length, selected:selected, frameCount:frames.length, frameSrc:frames[0] || ""};
+            }
+            return {url:"", clicked:false, count:candidates.length, frameCount:frames.length, frameSrc:frames[0] || "",
+              title:document.title, page:location.href};
+          })()
+          """.trimIndent()'''
+          s = s[:start] + script + s[end:]
+          s = s.replace('''status = "جارٍ فحص السيرفرات..."''',
+                        '''status = "فحص السيرفرات " + attempt + "/18؛ العناصر المكتشفة: " + result.optInt("count", 0) + "؛ إطارات المشغل: " + result.optInt("frameCount", 0)''')
+          s = s.replace('''} else if (attempt < 25) {''', '''} else if (attempt < 18) {''')
+          s = s.replace('''view.postDelayed({ inspectAndSelectServer(attempt + 1) }, 2500)''',
+                        '''view.postDelayed({ inspectAndSelectServer(attempt + 1) }, 3000)''')
+          s = s.replace('''pendingMediaLookupItem = null
+                                                                                      showResults = true
+                                                                                      status = "وصلنا لصفحة السيرفرات، لكن لم يظهر رابط فيديو مباشر متاح."''',
+                        '''pendingMediaLookupItem = null
+                                                                                      showResults = false
+                                                                                      status = "انتهى الفحص دون رابط مباشر. تركت صفحة السيرفر والمشغل ظاهرة؛ جرّب اختيار السيرفر من الصفحة نفسها. قد يكون المصدر داخل مشغل خارجي أو محمي."''')
+          s = s.replace('Cima Data Extractor v2.4', 'Cima Data Extractor v2.4')
+          g = Path("app/build.gradle.kts")
+          gradle = g.read_text().replace('versionCode = 13', 'versionCode = 14').replace('versionName = "2.4"', 'versionName = "2.4"')
+          g.write_text(gradle)
+          Path("README.md").write_text("""# Cima Data Extractor v2.4
+          
+          Improves server-control detection and reports visible server controls and iframe counts
+          while scanning. If no public direct MP4/HLS URL is exposed, the app keeps the server
+          page visible rather than returning to the results screen. It does not bypass DRM,
+          login, CAPTCHA, paywalls, or protected sources.
+          """)
+          PY
+      - name: Set release labels v2.4
+        run: |
+          sed -i 's/v2.1/v2.4/g' README.md
+          sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.4/g' .github/workflows/main.yml
+          sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.4/g' .github/workflows/main.yml
       - name: Verify project version and player dependency
         run: |
-          grep 'versionName = "2.3"' app/build.gradle.kts
+          grep 'versionName = "2.4"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -601,12 +674,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.3
+          name: Cima-Data-Extractor-APK-v2.4
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.1 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.3
+          name: Cima-Data-Extractor-Source-v2.4
           path: |
             app/src/
             app/build.gradle.kts
