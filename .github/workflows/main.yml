@@ -57,7 +57,7 @@ jobs:
           replace_once(
               "                    if (showResults && !autoExtracting) {",
               """                    if (playerUrl.isNotBlank()) {
-                                  CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = "" })
+                                  CimaPlayer(url = playerUrl, title = playerTitle, onClose = { playerUrl = ""; showResults = true })
                               } else if (showResults && !autoExtracting) {
                                   OutlinedTextField(
                                       value = searchText,
@@ -197,28 +197,30 @@ jobs:
               '''                                        override fun onPageFinished(view: WebView, url: String) {
                                                       address = url
                                                       val lookupItem = pendingMediaLookupItem
-                                                      if (lookupItem != null && url.startsWith(lookupItem.url)) {
-                                                          view.evaluateJavascript(MEDIA_DISCOVERY_SCRIPT) { raw ->
-                                                              try {
-                                                                  val decoded = org.json.JSONTokener(raw).nextValue()
-                                                                  val candidates = decoded as? JSONArray ?: JSONArray()
-                                                                  val found = if (candidates.length() > 0) candidates.optString(0) else ""
-                                                                  if (found.startsWith("https://") || found.startsWith("http://")) {
-                                                                      playerTitle = lookupItem.title
-                                                                      playerUrl = found
-                                                                      pendingMediaLookupItem = null
-                                                                      status = "تم العثور على رابط فيديو ظاهر في الصفحة."
-                                                                  } else {
+                                                      if (lookupItem != null) {
+                                                          view.postDelayed({
+                                                              view.evaluateJavascript(MEDIA_DISCOVERY_SCRIPT) { raw ->
+                                                                  try {
+                                                                      val decoded = org.json.JSONTokener(raw).nextValue()
+                                                                      val candidates = decoded as? JSONArray ?: JSONArray()
+                                                                      val found = if (candidates.length() > 0) candidates.optString(0) else ""
+                                                                      if (found.startsWith("https://") || found.startsWith("http://")) {
+                                                                          playerTitle = lookupItem.title
+                                                                          playerUrl = found
+                                                                          pendingMediaLookupItem = null
+                                                                          status = "تم العثور على رابط فيديو ظاهر في الصفحة."
+                                                                      } else {
+                                                                          pendingMediaLookupItem = null
+                                                                          showResults = true
+                                                                          status = "لم يظهر رابط فيديو مباشر ظاهر في الصفحة. قد يكون التشغيل عبر مشغل محمي أو يتطلب رابطًا مصرحًا به."
+                                                                      }
+                                                                  } catch (_: Exception) {
                                                                       pendingMediaLookupItem = null
                                                                       showResults = true
-                                                                      status = "لم يظهر رابط فيديو مباشر في الصفحة. قد يكون المشغل محميًا أو يحتاج رابطًا مصرحًا به يدويًا."
+                                                                      status = "تعذر قراءة مصادر الفيديو الظاهرة في الصفحة."
                                                                   }
-                                                              } catch (_: Exception) {
-                                                                  pendingMediaLookupItem = null
-                                                                  showResults = true
-                                                                  status = "تعذر قراءة مصادر الفيديو الظاهرة في الصفحة."
                                                               }
-                                                          }
+                                                          }, 700)
                                                       } else if (autoExtracting) {'''
           )
           replace_once(
