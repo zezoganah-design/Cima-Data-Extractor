@@ -16,6 +16,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.browser.customtabs.CustomTabsIntent
@@ -23,6 +24,8 @@ import androidx.browser.customtabs.CustomTabsIntent
 class MainActivity : Activity() {
     private val homeUrl = "https://cimaa4u.live/"
     private lateinit var webView: WebView
+    private lateinit var mainWebView: WebView
+    private lateinit var webContainer: FrameLayout
     private lateinit var status: TextView
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
@@ -66,7 +69,9 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(12, 12, 12))
         }
 
-        webView = WebView(this)
+        mainWebView = WebView(this)
+        webView = mainWebView
+        webContainer = FrameLayout(this)
         webView.setBackgroundColor(Color.BLACK)
         webView.settings.apply {
             javaScriptEnabled = true
@@ -90,6 +95,7 @@ class MainActivity : Activity() {
                 resultMsg: Message?
             ): Boolean {
                 val popup = WebView(this@MainActivity)
+                popup.setBackgroundColor(Color.BLACK)
                 popup.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
@@ -97,19 +103,50 @@ class MainActivity : Activity() {
                     setSupportMultipleWindows(false)
                     loadsImagesAutomatically = true
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
                 }
-                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+                CookieManager.getInstance().apply {
+                    setAcceptCookie(true)
+                    setAcceptThirdPartyCookies(popup, true)
+                }
+                popup.visibility = View.INVISIBLE
+                webContainer.addView(popup, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ))
                 pendingPopup?.let {
-                    it.stopLoading()
-                    it.destroy()
+                    if (it !== popup) {
+                        webContainer.removeView(it)
+                        it.stopLoading()
+                        it.destroy()
+                    }
                 }
                 pendingPopup = popup
-                var forwarded = false
                 popup.webViewClient = object : WebViewClient() {
+                    override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                        if (url.startsWith("https://") || url.startsWith("http://")) {
+                            mainWebView.visibility = View.GONE
+                            popup.visibility = View.VISIBLE
+                            popup.bringToFront()
+                            webView = popup
+                            status.text = "CimaView — جارٍ تحميل الصفحة"
+                        }
+                    }
+
                     override fun onPageFinished(v: WebView, url: String) {
-                        if (!forwarded && (url.startsWith("https://") || url.startsWith("http://")) && url != "about:blank") {
-                            forwarded = true
-                            webView.loadUrl(url)
+                        if (url.startsWith("https://") || url.startsWith("http://")) {
+                            status.text = "CimaView — تم تحميل الصفحة"
+                        }
+                    }
+
+                    override fun onReceivedError(
+                        v: WebView,
+                        request: WebResourceRequest,
+                        error: android.webkit.WebResourceError
+                    ) {
+                        if (request.isForMainFrame) {
+                            status.text = "تعذر تحميل الصفحة. يمكنك فتحها عبر Chrome."
+                            chromeButton.visibility = View.VISIBLE
                         }
                     }
                 }
@@ -135,11 +172,6 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 status.text = "CimaView — تم تحميل الصفحة"
-                pendingPopup?.let {
-                    it.stopLoading()
-                    it.destroy()
-                    pendingPopup = null
-                }
             }
 
             override fun onReceivedError(
@@ -162,7 +194,11 @@ class MainActivity : Activity() {
 
         root.addView(toolbar)
         root.addView(status)
-        root.addView(webView, LinearLayout.LayoutParams(
+        webContainer.addView(mainWebView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(webContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
@@ -186,10 +222,30 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun closePopup() {
+        val popup = pendingPopup ?: return
+        if (webView === popup) {
+            webContainer.removeView(popup)
+            popup.stopLoading()
+            popup.destroy()
+            pendingPopup = null
+            mainWebView.visibility = View.VISIBLE
+            webView = mainWebView
+            status.text = "CimaView — تم الرجوع للصفحة السابقة"
+        } else {
+            webContainer.removeView(popup)
+            popup.stopLoading()
+            popup.destroy()
+            pendingPopup = null
+        }
+    }
+
     private fun navigateBack() {
         if (!this::webView.isInitialized) return
         if (webView.canGoBack()) {
             webView.goBack()
+        } else if (pendingPopup != null && webView === pendingPopup) {
+            closePopup()
         } else if (webView.url != homeUrl) {
             webView.loadUrl(homeUrl)
         }
@@ -199,6 +255,8 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (this::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
+        } else if (pendingPopup != null && webView === pendingPopup) {
+            closePopup()
         } else {
             super.onBackPressed()
         }
@@ -211,13 +269,14 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         pendingPopup?.let {
+            if (this::webContainer.isInitialized) webContainer.removeView(it)
             it.stopLoading()
             it.destroy()
             pendingPopup = null
         }
-        if (this::webView.isInitialized) {
-            webView.stopLoading()
-            webView.destroy()
+        if (this::mainWebView.isInitialized) {
+            mainWebView.stopLoading()
+            mainWebView.destroy()
         }
         super.onDestroy()
     }
