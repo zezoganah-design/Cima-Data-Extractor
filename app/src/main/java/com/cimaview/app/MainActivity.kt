@@ -287,39 +287,69 @@ class MainActivity : Activity() {
               window.__cimaLastActionAt = 0;
               window.__cimaLastFilmUrl = null;
 
+              function validFilmUrl(value) {
+                try {
+                  var u = new URL(value, location.href);
+                  return (u.hostname === "cimaa4u.live" || u.hostname === "www.cimaa4u.live") && u.pathname.indexOf("/film/") === 0 ? u.href : "";
+                } catch (ignored) { return ""; }
+              }
+
+              function findFilmLink(e) {
+                var x = e.clientX, y = e.clientY, found = [], seen = new Set();
+                function collect(node) {
+                  if (!node || node.nodeType !== 1) return;
+                  var links = [];
+                  if (node.matches && node.matches("a[href]")) links.push(node);
+                  if (node.querySelectorAll) {
+                    var nested = node.querySelectorAll("a[href]");
+                    for (var i = 0; i < nested.length && i < 80; i++) links.push(nested[i]);
+                  }
+                  links.forEach(function(a) {
+                    if (seen.has(a)) return;
+                    seen.add(a);
+                    var url = validFilmUrl(a.href);
+                    if (!url) return;
+                    var r = a.getBoundingClientRect();
+                    var coversPoint = x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2;
+                    if (coversPoint) found.push({url:url, area:Math.max(1, r.width * r.height)});
+                  });
+                }
+                var stack = (document.elementsFromPoint && Number.isFinite(x) && Number.isFinite(y)) ? document.elementsFromPoint(x, y) : [e.target];
+                for (var s = 0; s < Math.min(stack.length, 10); s++) {
+                  var n = stack[s];
+                  for (var depth = 0; n && depth < 7; depth++, n = n.parentElement) collect(n);
+                }
+                if (!found.length && e.target && e.target.closest) {
+                  var direct = e.target.closest("a[href]");
+                  if (direct) { var directUrl = validFilmUrl(direct.href); if (directUrl) return directUrl; }
+                }
+                found.sort(function(a,b) { return a.area - b.area; });
+                return found.length ? found[0].url : "";
+              }
+
               function rememberAction(e) {
                 var node = e.target;
                 if (!node) return;
-                var anchor = node.closest ? node.closest('a[href]') : null;
-                var chosen = node.closest ? (node.closest('a,button,[role=button],[onclick]') || node) : node;
-                try { if (window.CimaBridge) window.CimaBridge.report('[WEBVIEW] '+e.type+' page='+location.href+' tag='+(chosen.tagName||'')+' id='+(chosen.id||'')+' class='+(typeof chosen.className==='string'?chosen.className:'')+' href='+(anchor ? anchor.href : (chosen.href||''))+' trusted='+e.isTrusted); } catch (ignored) {}
-                if (anchor && anchor.href) {
-                  try {
-                    var candidate = new URL(anchor.href, location.href);
-                    if ((candidate.hostname === 'cimaa4u.live' || candidate.hostname === 'www.cimaa4u.live') &&
-                        candidate.pathname.indexOf('/film/') === 0) {
-                      window.__cimaLastFilmUrl = candidate.href;
-                      window.__cimaLastActionAt = Date.now();
-                    }
-                  } catch (ignored) {}
+                var filmUrl = findFilmLink(e);
+                if (filmUrl && (e.type === "pointerdown" || e.type === "touchstart" || e.type === "click")) {
+                  window.__cimaLastFilmUrl = filmUrl;
+                  window.__cimaLastFilmAt = Date.now();
                 }
-                var clickable = node.closest
-                  ? node.closest('a,button,input,select,textarea,[role="button"],[onclick],[tabindex]')
-                  : null;
-                var chosen = clickable || node;
-                if (chosen && chosen.isConnected) {
-                  window.__cimaLastAction = chosen;
-                  window.__cimaLastActionAt = Date.now();
-                }
+                var anchor = node.closest ? node.closest("a[href]") : null;
+                var chosen = node.closest ? (node.closest("a,button,[role=button],[onclick]") || node) : node;
+                try { if (window.CimaBridge) window.CimaBridge.report("[WEBVIEW] "+e.type+" page="+location.href+" tag="+(chosen.tagName||"")+" id="+(chosen.id||"")+" class="+(typeof chosen.className==="string"?chosen.className:"")+" href="+(anchor ? anchor.href : (chosen.href||""))+" filmCandidate="+filmUrl+" trusted="+e.isTrusted); } catch (ignored) {}
+                var clickable = node.closest ? node.closest("a,button,input,select,textarea,[role=button],[onclick],[tabindex]") : null;
+                var action = clickable || node;
+                if (action && action.isConnected) { window.__cimaLastAction = action; window.__cimaLastActionAt = Date.now(); }
               }
 
-              document.addEventListener('pointerdown', rememberAction, true);
-              document.addEventListener('mousedown', rememberAction, true);
-              document.addEventListener('touchstart', rememberAction, true);
-              document.addEventListener('click', rememberAction, true);
+              document.addEventListener("pointerdown", rememberAction, true);
+              document.addEventListener("mousedown", rememberAction, true);
+              document.addEventListener("touchstart", rememberAction, true);
+              document.addEventListener("click", rememberAction, true);
 
               window.__cimaTakeLastFilmUrl = function() {
-                var value = window.__cimaLastFilmUrl || '';
+                var value = window.__cimaLastFilmUrl || "";
                 window.__cimaLastFilmUrl = null;
                 return value;
               };
@@ -327,31 +357,18 @@ class MainActivity : Activity() {
               window.__cimaReplayLastAction = function() {
                 var age = Date.now() - (window.__cimaLastActionAt || 0);
                 var filmUrl = window.__cimaLastFilmUrl;
-                if (filmUrl && age <= 5000) {
-                  try {
-                    var target = new URL(filmUrl, location.href);
-                    if ((target.hostname === 'cimaa4u.live' || target.hostname === 'www.cimaa4u.live') &&
-                        target.pathname.indexOf('/film/') === 0) {
-                      window.__cimaLastFilmUrl = null;
-                      location.assign(target.href);
-                      return true;
-                    }
-                  } catch (ignored) {}
+                if (filmUrl && Date.now() - (window.__cimaLastFilmAt || 0) <= 8000) {
+                  window.__cimaLastFilmUrl = null;
+                  location.assign(filmUrl);
+                  return true;
                 }
                 var el = window.__cimaLastAction;
                 if (!el || !el.isConnected || age > 5000 || el.__cimaReplayed) return false;
                 el.__cimaReplayed = true;
                 setTimeout(function() {
-                  try {
-                    el.dispatchEvent(new MouseEvent('click', {
-                      bubbles: true, cancelable: true, view: window
-                    }));
-                  } catch (e) {
-                    try { el.click(); } catch (ignored) {}
-                  }
-                  setTimeout(function() {
-                    try { delete el.__cimaReplayed; } catch (e) {}
-                  }, 2000);
+                  try { el.dispatchEvent(new MouseEvent("click", {bubbles:true, cancelable:true, view:window})); }
+                  catch (e) { try { el.click(); } catch (ignored) {} }
+                  setTimeout(function() { try { delete el.__cimaReplayed; } catch (e) {} }, 2000);
                 }, 300);
                 return true;
               };
@@ -359,7 +376,6 @@ class MainActivity : Activity() {
         """.trimIndent()
         target.evaluateJavascript(script, null)
     }
-
     private fun replayLastUserAction() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastAutomaticReplayAt < 1800) return
