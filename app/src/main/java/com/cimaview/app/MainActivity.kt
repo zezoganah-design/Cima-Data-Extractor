@@ -357,8 +357,45 @@ class MainActivity : Activity() {
     }
 
     private fun continueToCapturedFilm() {
-        // Close the ad popup first, then continue in the original page using the
-        // film URL captured from the user's actual tap (not a synthetic click).
+        // The click tracker is isolated per WebView. Read both windows before
+        // destroying the popup, because the tapped film URL may be stored there.
+        val sources = listOfNotNull(pendingPopup, mainWebView)
+        readCapturedFilmUrl(sources, 0) { filmUrl ->
+            if (!filmUrl.isNullOrBlank() && isFilmDetailsUrl(filmUrl)) {
+                status.text = "تم التقاط رابط الفيلم؛ جارٍ فتح صفحة التفاصيل"
+                closeAdPopupAndRestoreMain()
+                mainWebView.post { mainWebView.loadUrl(filmUrl) }
+            } else {
+                status.text = "لم يتم التقاط رابط الفيلم من النافذة الرئيسية أو المنبثقة. اضغط نسخ التشخيص."
+                closeAdPopupAndRestoreMain()
+            }
+        }
+    }
+
+    private fun readCapturedFilmUrl(
+        sources: List<WebView>,
+        index: Int,
+        onResult: (String?) -> Unit
+    ) {
+        if (index >= sources.size) {
+            onResult(null)
+            return
+        }
+        sources[index].evaluateJavascript(
+            "(function(){return window.__cimaTakeLastFilmUrl ? window.__cimaTakeLastFilmUrl() : '';})()"
+        ) { rawResult ->
+            val candidate = runCatching {
+                org.json.JSONTokener(rawResult ?: "\"\\"\\"").nextValue() as? String
+            }.getOrNull()
+            if (!candidate.isNullOrBlank() && isFilmDetailsUrl(candidate)) {
+                onResult(candidate)
+            } else {
+                readCapturedFilmUrl(sources, index + 1, onResult)
+            }
+        }
+    }
+
+    private fun closeAdPopupAndRestoreMain() {
         pendingPopup?.let { popup ->
             webContainer.removeView(popup)
             popup.stopLoading()
@@ -367,21 +404,6 @@ class MainActivity : Activity() {
         }
         webView = mainWebView
         mainWebView.visibility = View.VISIBLE
-
-        mainWebView.evaluateJavascript(
-            "(function(){return window.__cimaTakeLastFilmUrl ? window.__cimaTakeLastFilmUrl() : '';})()"
-        ) { rawResult ->
-            val filmUrl = runCatching {
-                org.json.JSONTokener(rawResult ?: "\"\"").nextValue() as? String
-            }.getOrNull()
-
-            if (!filmUrl.isNullOrBlank() && isFilmDetailsUrl(filmUrl)) {
-                status.text = "تم تجاوز الإعلان؛ جارٍ فتح صفحة الفيلم مباشرة"
-                mainWebView.loadUrl(filmUrl)
-            } else {
-                status.text = "تم إغلاق نافذة الإعلان، لكن لم يتم التقاط رابط الفيلم. اضغط نسخ التشخيص."
-            }
-        }
     }
 
     private fun isFilmDetailsUrl(rawUrl: String): Boolean {
