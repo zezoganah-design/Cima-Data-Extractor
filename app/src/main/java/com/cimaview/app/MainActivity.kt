@@ -158,6 +158,7 @@ class MainActivity : Activity() {
                     }
 
                     override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                        installClickTracker(v)
                         // Show a popup only when it reaches the known film-details route.
                         // Ad hosts can change, so no ad-domain list is needed.
                         if (isFilmDetailsUrl(url)) {
