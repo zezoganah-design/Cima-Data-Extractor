@@ -290,7 +290,7 @@ jobs:
           PY
       - name: Verify project version and player dependency
         run: |
-          grep 'versionName = "1.6"' app/build.gradle.kts
+          grep 'versionName = "1.7"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
       - name: Build debug APK
         run: gradle :app:assembleDebug
@@ -299,7 +299,7 @@ jobs:
         with:
           name: Cima-Data-Extractor-APK-v1.7
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload v1.6 source
+      - name: Upload v1.7 source
         uses: actions/upload-artifact@v4
         with:
           name: Cima-Data-Extractor-Source-v1.7
