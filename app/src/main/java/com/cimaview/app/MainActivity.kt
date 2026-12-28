@@ -143,6 +143,15 @@ class MainActivity : Activity() {
                 }
                 pendingPopup = popup
                 popup.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                        val scheme = request.url.scheme.orEmpty().lowercase()
+                        if (scheme != "http" && scheme != "https") {
+                            status.text = "تم تجاهل تحويل خارجي من نافذة منبثقة: " + request.url
+                            return true
+                        }
+                        return false
+                    }
+
                     override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
                         // Show a popup only when it reaches the known film-details route.
                         // Ad hosts can change, so no ad-domain list is needed.
@@ -180,7 +189,13 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                status.text = "انتقال إلى: " + request.url
+                val target = request.url
+                val scheme = target.scheme.orEmpty().lowercase()
+                if (scheme != "http" && scheme != "https") {
+                    status.text = "تم تجاهل تحويل خارجي: " + target
+                    return true
+                }
+                status.text = "انتقال إلى: " + target
                 return false
             }
 
