@@ -8,6 +8,7 @@ import android.os.Message
 import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -30,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
+    private val diagnosticLog = StringBuilder("CimaView 1.2.9 diagnostic\\n")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +67,8 @@ class MainActivity : Activity() {
             text = "نسخ التشخيص"
             setOnClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CimaView diagnostic", status.text))
+                val details = diagnosticLog.toString() + "\\nSTATUS: " + status.text + "\\nMAIN_URL: " + mainWebView.url + "\\nPOPUP_URL: " + (pendingPopup?.url ?: "none")
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CimaView diagnostic", details))
                 text = "تم النسخ"
             }
         }
@@ -107,6 +110,7 @@ class MainActivity : Activity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
+                diagnosticLog.append("[KOTLIN] onCreateWindow userGesture=").append(isUserGesture).append(" source=").append(view?.url).append('\\n')
                 val popup = WebView(this@MainActivity)
                 popup.setBackgroundColor(Color.BLACK)
                 popup.settings.apply {
@@ -146,6 +150,7 @@ class MainActivity : Activity() {
                 popup.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                         val target = request.url
+                        diagnosticLog.append("[POPUP shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\\n')
                         val scheme = target.scheme.orEmpty().lowercase()
                         val host = target.host.orEmpty().lowercase()
                         if ((scheme != "http" && scheme != "https") ||
@@ -198,6 +203,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
+                diagnosticLog.append("[MAIN shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\\n')
                 val scheme = target.scheme.orEmpty().lowercase()
                 val host = target.host.orEmpty().lowercase()
                 if ((scheme != "http" && scheme != "https") ||
@@ -274,6 +280,8 @@ class MainActivity : Activity() {
                 var node = e.target;
                 if (!node) return;
                 var anchor = node.closest ? node.closest('a[href]') : null;
+                var chosen = node.closest ? (node.closest('a,button,[role=button],[onclick]') || node) : node;
+                try { console.log('[CimaView '+e.type+'] '+location.href+' '+(chosen.tagName||'')+'#'+(chosen.id||'')+' '+(anchor ? anchor.href : '')); } catch (ignored) {}
                 if (anchor && anchor.href) {
                   try {
                     var candidate = new URL(anchor.href, location.href);
@@ -295,6 +303,7 @@ class MainActivity : Activity() {
               }
 
               document.addEventListener('pointerdown', rememberAction, true);
+              document.addEventListener('mousedown', rememberAction, true);
               document.addEventListener('touchstart', rememberAction, true);
               document.addEventListener('click', rememberAction, true);
 
