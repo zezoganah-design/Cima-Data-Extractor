@@ -338,10 +338,32 @@ class MainActivity : Activity() {
                 var anchor = node.closest ? node.closest("a[href]") : null;
                 var chosen = node.closest ? (node.closest("a,button,[role=button],[onclick]") || node) : node;
                 try { if (window.CimaBridge) window.CimaBridge.report("[WEBVIEW] "+e.type+" page="+location.href+" tag="+(chosen.tagName||"")+" id="+(chosen.id||"")+" class="+(typeof chosen.className==="string"?chosen.className:"")+" href="+(anchor ? anchor.href : (chosen.href||""))+" filmCandidate="+filmUrl+" trusted="+e.isTrusted); } catch (ignored) {}
-                var clickable = node.closest ? node.closest("a,button,input,select,textarea,[role=button],[onclick],[tabindex]") : null;
+                // Some ad overlays receive the first touch while the real control is
+                // underneath. Search the hit-test stack and remember the real control,
+                // not the overlay DIV, so the original action can be replayed.
+                var clickable = null;
+                try {
+                  var stack = (document.elementsFromPoint && Number.isFinite(e.clientX) && Number.isFinite(e.clientY))
+                    ? document.elementsFromPoint(e.clientX, e.clientY) : [node];
+                  for (var si = 0; si < Math.min(stack.length, 12) && !clickable; si++) {
+                    var hit = stack[si];
+                    if (!hit || !hit.closest) continue;
+                    var candidate = hit.closest("a,button,input,select,textarea,[role=button],[onclick],[tabindex]");
+                    if (candidate && candidate.isConnected) {
+                      var rect = candidate.getBoundingClientRect();
+                      if (e.clientX >= rect.left - 2 && e.clientX <= rect.right + 2 &&
+                          e.clientY >= rect.top - 2 && e.clientY <= rect.bottom + 2) clickable = candidate;
+                    }
+                  }
+                } catch (ignored) {}
+                if (!clickable && node.closest) clickable = node.closest("a,button,input,select,textarea,[role=button],[onclick],[tabindex]");
                 if (clickable && clickable.isConnected) {
                   window.__cimaLastAction = clickable;
                   window.__cimaLastActionAt = Date.now();
+                  window.__cimaLastActionDescription = (clickable.tagName || "") + "." +
+                    (typeof clickable.className === "string" ? clickable.className : "") +
+                    " " + (clickable.innerText || clickable.getAttribute("aria-label") || "").slice(0, 80);
+                  try { if (window.CimaBridge) window.CimaBridge.report("[ACTION CAPTURE] " + window.__cimaLastActionDescription); } catch (ignored) {}
                 }
               }
 
