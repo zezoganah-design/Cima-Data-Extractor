@@ -214,6 +214,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                installClickTracker(view)
                 status.text = "جارٍ تحميل الرابط: " + url
                 chromeButton.visibility = View.GONE
             }
@@ -265,20 +266,42 @@ class MainActivity : Activity() {
               if (window.__cimaClickTrackerInstalled) return;
               window.__cimaClickTrackerInstalled = true;
               window.__cimaLastAction = null;
-              document.addEventListener('click', function(e) {
-                var el = e.target && e.target.closest
-                  ? e.target.closest('a,button,[role="button"],[onclick],input[type="button"],input[type="submit"]')
+              window.__cimaLastActionAt = 0;
+
+              function rememberAction(e) {
+                var node = e.target;
+                if (!node) return;
+                var clickable = node.closest
+                  ? node.closest('a,button,input,select,textarea,[role="button"],[onclick],[tabindex]')
                   : null;
-                if (el) window.__cimaLastAction = el;
-              }, true);
+                var chosen = clickable || node;
+                if (chosen && chosen.isConnected) {
+                  window.__cimaLastAction = chosen;
+                  window.__cimaLastActionAt = Date.now();
+                }
+              }
+
+              document.addEventListener('pointerdown', rememberAction, true);
+              document.addEventListener('touchstart', rememberAction, true);
+              document.addEventListener('click', rememberAction, true);
+
               window.__cimaReplayLastAction = function() {
                 var el = window.__cimaLastAction;
-                if (!el || !el.isConnected || el.__cimaReplayed) return false;
+                var age = Date.now() - (window.__cimaLastActionAt || 0);
+                if (!el || !el.isConnected || age > 5000 || el.__cimaReplayed) return false;
                 el.__cimaReplayed = true;
                 setTimeout(function() {
-                  try { el.click(); } catch (e) {}
-                  setTimeout(function() { try { delete el.__cimaReplayed; } catch (e) {} }, 1500);
-                }, 250);
+                  try {
+                    el.dispatchEvent(new MouseEvent('click', {
+                      bubbles: true, cancelable: true, view: window
+                    }));
+                  } catch (e) {
+                    try { el.click(); } catch (ignored) {}
+                  }
+                  setTimeout(function() {
+                    try { delete el.__cimaReplayed; } catch (e) {}
+                  }, 2000);
+                }, 300);
                 return true;
               };
             })();
