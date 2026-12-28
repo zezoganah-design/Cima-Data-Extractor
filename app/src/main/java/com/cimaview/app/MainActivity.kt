@@ -167,7 +167,7 @@ class MainActivity : Activity() {
                         if ((scheme != "http" && scheme != "https") ||
                             (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                             status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
-                            if (isPlaybackPage(v.url.orEmpty())) replayLastUserAction(v) else continueToCapturedFilm()
+                            if (isPlaybackPage(v.url.orEmpty()) || isFilmDetailsUrl(v.url.orEmpty())) replayLastUserAction(v) else continueToCapturedFilm()
                             return true
                         }
                         return false
@@ -220,7 +220,7 @@ class MainActivity : Activity() {
                 if ((scheme != "http" && scheme != "https") ||
                     (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                     status.text = "تم منع الانتقال إلى رابط خارجي: " + target
-                    if (isPlaybackPage(view.url.orEmpty())) replayLastUserAction(view) else continueToCapturedFilm()
+                    if (isPlaybackPage(view.url.orEmpty()) || isFilmDetailsUrl(view.url.orEmpty())) replayLastUserAction(view) else continueToCapturedFilm()
                     return true
                 }
                 status.text = "انتقال إلى: " + target
