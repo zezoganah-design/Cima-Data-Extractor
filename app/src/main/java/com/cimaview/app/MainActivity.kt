@@ -126,19 +126,20 @@ class MainActivity : Activity() {
                 pendingPopup = popup
                 popup.webViewClient = object : WebViewClient() {
                     override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                        if (url.startsWith("https://") || url.startsWith("http://")) {
+                        val host = Uri.parse(url).host.orEmpty()
+                        status.text = "فتح نافذة: " + host + " | " + url
+                        // Only show the site's own film pages; keep unrelated ad popups hidden.
+                        if (host == "cimaa4u.live" || host.endsWith(".cimaa4u.live")) {
                             mainWebView.visibility = View.GONE
                             popup.visibility = View.VISIBLE
                             popup.bringToFront()
                             webView = popup
-                            status.text = "CimaView — جارٍ تحميل الصفحة"
+                            status.text = "صفحة الموقع: " + url
                         }
                     }
 
                     override fun onPageFinished(v: WebView, url: String) {
-                        if (url.startsWith("https://") || url.startsWith("http://")) {
-                            status.text = "CimaView — تم تحميل الصفحة"
-                        }
+                        status.text = "اكتمل التحميل: " + url
                     }
 
                     override fun onReceivedError(
@@ -147,7 +148,7 @@ class MainActivity : Activity() {
                         error: android.webkit.WebResourceError
                     ) {
                         if (request.isForMainFrame) {
-                            status.text = "تعذر تحميل الصفحة. يمكنك فتحها عبر Chrome."
+                            status.text = "خطأ " + error.errorCode + ": " + error.description + " | " + request.url
                             chromeButton.visibility = View.VISIBLE
                         }
                     }
@@ -160,6 +161,7 @@ class MainActivity : Activity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                status.text = "انتقال إلى: " + request.url
                 return false
             }
 
