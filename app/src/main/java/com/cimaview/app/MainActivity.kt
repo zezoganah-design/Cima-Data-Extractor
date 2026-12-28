@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -33,10 +34,15 @@ class MainActivity : Activity() {
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         status = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 13f
-            setPadding(24, 12, 24, 12)
+            textSize = 14f
+            setPadding(24, 18, 24, 18)
             setBackgroundColor(Color.rgb(35, 35, 35))
+            gravity = android.view.Gravity.CENTER
             visibility = View.GONE
+            setOnClickListener {
+                visibility = View.GONE
+                webView.reload()
+            }
         }
 
         webView.settings.apply {
@@ -45,18 +51,22 @@ class MainActivity : Activity() {
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             loadsImagesAutomatically = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(false)
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            // Present a normal mobile Chrome UA rather than identifying as an embedded WebView.
             userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
+                .replace("; wv", "")
+                .replace("Version/4.0 ", "")
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                return false
-            }
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 progress.visibility = View.VISIBLE
@@ -68,11 +78,23 @@ class MainActivity : Activity() {
             }
 
             override fun onReceivedError(
-                view: WebView?, request: WebResourceRequest?,
-                error: android.webkit.WebResourceError?
+                view: WebView?, request: WebResourceRequest?, error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    status.text = "تعذر تحميل الصفحة. تحقق من الاتصال ثم أعد المحاولة."
+                    progress.visibility = View.GONE
+                    val description = error?.description?.toString() ?: "خطأ غير معروف"
+                    val code = error?.errorCode ?: 0
+                    status.text = "تعذر فتح الموقع داخل التطبيق\nالخطأ: $description ($code)\nاضغط هنا لإعادة المحاولة"
+                    status.visibility = View.VISIBLE
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    progress.visibility = View.GONE
+                    status.text = "الموقع ردّ بخطأ HTTP ${errorResponse?.statusCode ?: ""}\nاضغط هنا لإعادة المحاولة"
                     status.visibility = View.VISIBLE
                 }
             }
@@ -80,7 +102,7 @@ class MainActivity : Activity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progress.progress = newProgress
-                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+                if (newProgress >= 100) progress.visibility = View.GONE
             }
         }
 
