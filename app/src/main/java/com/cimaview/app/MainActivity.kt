@@ -32,6 +32,15 @@ class MainActivity : Activity() {
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
     private val diagnosticLog = StringBuilder("CimaView 1.2.9 diagnostic\\n")
+    private val diagnosticBridge = object {
+        @JavascriptInterface
+        fun report(line: String) {
+            runOnUiThread {
+                diagnosticLog.append(line).append('\\n')
+                if (diagnosticLog.length > 14000) diagnosticLog.delete(0, diagnosticLog.length - 12000)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,6 +95,7 @@ class MainActivity : Activity() {
         }
 
         mainWebView = WebView(this)
+        mainWebView.addJavascriptInterface(diagnosticBridge, "CimaBridge")
         webView = mainWebView
         webContainer = FrameLayout(this)
         webView.setBackgroundColor(Color.BLACK)
@@ -112,6 +122,7 @@ class MainActivity : Activity() {
             ): Boolean {
                 diagnosticLog.append("[KOTLIN] onCreateWindow userGesture=").append(isUserGesture).append(" source=").append(view?.url).append('\\n')
                 val popup = WebView(this@MainActivity)
+                popup.addJavascriptInterface(diagnosticBridge, "CimaBridge")
                 popup.setBackgroundColor(Color.BLACK)
                 popup.settings.apply {
                     javaScriptEnabled = true
@@ -281,7 +292,7 @@ class MainActivity : Activity() {
                 if (!node) return;
                 var anchor = node.closest ? node.closest('a[href]') : null;
                 var chosen = node.closest ? (node.closest('a,button,[role=button],[onclick]') || node) : node;
-                try { console.log('[CimaView '+e.type+'] '+location.href+' '+(chosen.tagName||'')+'#'+(chosen.id||'')+' '+(anchor ? anchor.href : '')); } catch (ignored) {}
+                try { if (window.CimaBridge) window.CimaBridge.report('[WEBVIEW] '+e.type+' page='+location.href+' tag='+(chosen.tagName||'')+' id='+(chosen.id||'')+' class='+(typeof chosen.className==='string'?chosen.className:'')+' href='+(anchor ? anchor.href : (chosen.href||''))+' trusted='+e.isTrusted); } catch (ignored) {}
                 if (anchor && anchor.href) {
                   try {
                     var candidate = new URL(anchor.href, location.href);
