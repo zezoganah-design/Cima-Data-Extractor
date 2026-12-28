@@ -924,7 +924,7 @@ jobs:
           PY
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "2.9"' app/build.gradle.kts
+          grep 'versionName = "3.0"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -933,14 +933,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.9
         run: |
-          grep 'versionName = "2.9"' app/build.gradle.kts
+          grep 'versionName = "3.0"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "2.9"' app/build.gradle.kts
+          grep 'versionName = "3.0"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
