@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
+    private var lastAutomaticReplayAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,6 +151,7 @@ class MainActivity : Activity() {
                         if ((scheme != "http" && scheme != "https") ||
                             (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                             status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
+                            replayLastUserAction()
                             return true
                         }
                         return false
@@ -165,12 +167,14 @@ class MainActivity : Activity() {
                             webView = popup
                             status.text = "تم التعرف على صفحة تفاصيل الفيلم: " + url
                         } else if (webView !== popup) {
-                            status.text = "نافذة غير معتمدة — بانتظار رابط تفاصيل فيلم /film/: " + url
+                            status.text = "تم منع نافذة غير معتمدة؛ جارٍ متابعة الإجراء الأصلي: " + url
+                            replayLastUserAction()
                         }
                     }
 
                     override fun onPageFinished(v: WebView, url: String) {
                         status.text = "اكتمل تحميل النافذة: " + url
+                        installClickTracker(v)
                     }
 
                     override fun onReceivedError(
@@ -198,6 +202,7 @@ class MainActivity : Activity() {
                 if ((scheme != "http" && scheme != "https") ||
                     (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                     status.text = "تم منع الانتقال إلى رابط خارجي: " + target
+                    replayLastUserAction()
                     return true
                 }
                 status.text = "انتقال إلى: " + target
@@ -215,6 +220,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 status.text = "اكتمل تحميل الرابط: " + url
+                installClickTracker(view)
             }
 
             override fun onReceivedError(
@@ -250,6 +256,49 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(homeUrl)
+        }
+    }
+
+    private fun installClickTracker(target: WebView) {
+        val script = """
+            (function() {
+              if (window.__cimaClickTrackerInstalled) return;
+              window.__cimaClickTrackerInstalled = true;
+              window.__cimaLastAction = null;
+              document.addEventListener('click', function(e) {
+                var el = e.target && e.target.closest
+                  ? e.target.closest('a,button,[role="button"],[onclick],input[type="button"],input[type="submit"]')
+                  : null;
+                if (el) window.__cimaLastAction = el;
+              }, true);
+              window.__cimaReplayLastAction = function() {
+                var el = window.__cimaLastAction;
+                if (!el || !el.isConnected || el.__cimaReplayed) return false;
+                el.__cimaReplayed = true;
+                setTimeout(function() {
+                  try { el.click(); } catch (e) {}
+                  setTimeout(function() { try { delete el.__cimaReplayed; } catch (e) {} }, 1500);
+                }, 250);
+                return true;
+              };
+            })();
+        """.trimIndent()
+        target.evaluateJavascript(script, null)
+    }
+
+    private fun replayLastUserAction() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastAutomaticReplayAt < 1800) return
+        lastAutomaticReplayAt = now
+        val active = if (this::webView.isInitialized) webView else mainWebView
+        active.evaluateJavascript(
+            "(function(){return window.__cimaReplayLastAction ? window.__cimaReplayLastAction() : false;})()"
+        ) { result ->
+            if (result == "true") {
+                status.text = "تم تجاوز الإعلان وإعادة تنفيذ الضغطة تلقائيًا"
+            } else {
+                status.text = "تم منع الإعلان؛ لا يوجد إجراء سابق صالح لإعادته"
+            }
         }
     }
 
