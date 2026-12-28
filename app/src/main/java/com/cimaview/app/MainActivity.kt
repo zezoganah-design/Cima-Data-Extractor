@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var chromeButton: Button
+    private var pendingPopup: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,30 +90,26 @@ class MainActivity : Activity() {
                 resultMsg: Message?
             ): Boolean {
                 val popup = WebView(this@MainActivity)
-                popup.settings.javaScriptEnabled = true
-                popup.settings.domStorageEnabled = true
+                popup.settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    javaScriptCanOpenWindowsAutomatically = true
+                    setSupportMultipleWindows(false)
+                    loadsImagesAutomatically = true
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                }
+                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+                pendingPopup?.let {
+                    it.stopLoading()
+                    it.destroy()
+                }
+                pendingPopup = popup
+                var forwarded = false
                 popup.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): Boolean {
-                        val target = request.url.toString()
-                        if (target.startsWith("https://") || target.startsWith("http://")) {
-                            webView.loadUrl(target)
-                        }
-                        view.post { view.destroy() }
-                        return true
-                    }
-
-                    override fun onPageStarted(
-                        view: WebView,
-                        url: String,
-                        favicon: android.graphics.Bitmap?
-                    ) {
-                        if (url.startsWith("https://") || url.startsWith("http://")) {
+                    override fun onPageFinished(v: WebView, url: String) {
+                        if (!forwarded && (url.startsWith("https://") || url.startsWith("http://")) && url != "about:blank") {
+                            forwarded = true
                             webView.loadUrl(url)
-                            view.stopLoading()
-                            view.post { view.destroy() }
                         }
                     }
                 }
@@ -138,6 +135,11 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 status.text = "CimaView — تم تحميل الصفحة"
+                pendingPopup?.let {
+                    it.stopLoading()
+                    it.destroy()
+                    pendingPopup = null
+                }
             }
 
             override fun onReceivedError(
@@ -208,6 +210,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingPopup?.let {
+            it.stopLoading()
+            it.destroy()
+            pendingPopup = null
+        }
         if (this::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
