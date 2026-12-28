@@ -668,7 +668,7 @@ jobs:
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
           s, n = re.subn(
-              r"val isFilmDetailsPage = currentUri\\.host == filmUri\\.host &&\\s*\\(currentUri\\.path \\?: \"\"\\)\\.trimEnd\\('/'\\) == \\(filmUri\\.path \\?: \"\"\\)\\.trimEnd\\('/'\\)",
+              r"val isFilmDetailsPage = currentUri\.host == filmUri\.host &&\s*\(currentUri\.path \?: \"\"\)\.trimEnd\('/'\) == \(filmUri\.path \?: \"\"\)\.trimEnd\('/'\)",
               'val isFilmDetailsPage = currentUri.host == filmUri.host && Regex("^/film/[^/]+/?$").matches(currentUri.path ?: "")',
               s, count=1)
           if n != 1: raise SystemExit("Could not patch film-page URL classifier")
