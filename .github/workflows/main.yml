@@ -69,9 +69,8 @@ jobs:
               }''')
           replace('''                        if (nextUrl != null && pagesScanned < MAX_PAGES) {''', '''                        nextPageUrl = nextUrl ?: ""
                               if (nextUrl != null && pagesScanned < (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500)) {''')
-          replace('''                            status = if (pagesScanned >= MAX_PAGES)
-                                  "توقف الاستخراج عند الحد الآمن: $MAX_PAGES صفحة. تم جمع ${itemsFound.size} فيلمًا."''', '''                            status = if (pagesScanned >= (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500))
-                                  "توقف الاستخراج عند الحد المحدد: ${maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500} صفحة. تم جمع ${itemsFound.size} فيلمًا."''')
+          s = s.replace("status = if (pagesScanned >= MAX_PAGES)", "status = if (pagesScanned >= (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500))")
+          s = s.replace("توقف الاستخراج عند الحد الآمن: $MAX_PAGES صفحة.", "توقف الاستخراج عند الحد المحدد: ${maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500} صفحة.")
           replace('''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.4") }) })''', '''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.5") }) })''')
           replace('''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                               Button(onClick = {''', '''                    OutlinedTextField(
