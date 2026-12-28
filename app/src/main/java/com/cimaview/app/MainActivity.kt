@@ -118,6 +118,12 @@ class MainActivity : Activity() {
                 ))
                 pendingPopup?.let {
                     if (it !== popup) {
+                        // If the old popup was the active page, restore the main page
+                        // before destroying it so a blocked/new ad popup cannot leave a blank screen.
+                        if (webView === it) {
+                            mainWebView.visibility = View.VISIBLE
+                            webView = mainWebView
+                        }
                         webContainer.removeView(it)
                         it.stopLoading()
                         it.destroy()
