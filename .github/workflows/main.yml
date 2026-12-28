@@ -919,7 +919,7 @@ jobs:
               s = s.replace(anchor, anchor + addition, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.2"')
+          gs = g.read_text().replace('versionCode = 19', 'versionCode = 20').replace('versionName = "2.9"', 'versionName = "3.3"')
           g.write_text(gs)
           PY
       - name: Add comparative connection diagnostics v3.1
@@ -976,7 +976,7 @@ jobs:
           gs = g.read_text().replace('versionCode = 20', 'versionCode = 21').replace('versionName = "3.2"', 'versionName = "3.2"')
           g.write_text(gs)
           PY
-      - name: Add DNS and TLS diagnostics v3.2
+      - name: Add per-IP TCP and TLS diagnostics v3.3
         shell: bash
         run: |
           python3 - <<'PY'
@@ -995,43 +995,49 @@ jobs:
           if "فحص DNS وTLS للموقع" not in s:
               button = '''
                     Button(onClick = {
-                        diagnostic = "جارٍ فحص DNS وعنوان IP ومصافحة TLS..."
+                        diagnostic = "جارٍ فحص كل عنوان IP على حدة..."
                         Thread {
                             val host = "cimaa4u.live"
-                            val dns = try {
-                                InetAddress.getAllByName(host).joinToString(" | ") { it.hostAddress }
+                            val addresses = try {
+                                InetAddress.getAllByName(host).toList()
                             } catch (e: Exception) {
-                                "DNS ERROR: ${e.javaClass.simpleName}: ${e.message}"
+                                emptyList()
                             }
-                            val tls = try {
-                                val raw = Socket()
-                                raw.connect(InetSocketAddress(host, 443), 10000)
-                                raw.soTimeout = 10000
-                                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
-                                    .createSocket(raw, host, 443, true) as SSLSocket
+                            val dns = if (addresses.isEmpty()) "DNS ERROR: تعذر حل اسم الموقع" else
+                                addresses.joinToString(" | ") { it.hostAddress }
+                            val checks = addresses.map { address ->
+                                val ip = address.hostAddress
                                 try {
-                                    ssl.soTimeout = 10000
-                                    ssl.startHandshake()
-                                    val cert = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
-                                    "TLS OK: protocol=${ssl.session.protocol}; cipher=${ssl.session.cipherSuite}; subject=${cert?.subjectX500Principal?.name ?: "-"}; issuer=${cert?.issuerX500Principal?.name ?: "-"}; validUntil=${cert?.notAfter ?: "-"}"
-                                } finally {
-                                    ssl.close()
+                                    val raw = Socket()
+                                    raw.connect(InetSocketAddress(address, 443), 10000)
+                                    raw.soTimeout = 10000
+                                    val tcp = "TCP OK"
+                                    val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                                        .createSocket(raw, host, 443, true) as SSLSocket
+                                    try {
+                                        ssl.soTimeout = 10000
+                                        ssl.startHandshake()
+                                        val cert = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
+                                        "$ip: $tcp; TLS OK: ${ssl.session.protocol}; ${ssl.session.cipherSuite}; cert=${cert?.subjectX500Principal?.name ?: "-"}"
+                                    } finally {
+                                        ssl.close()
+                                    }
+                                } catch (e: Exception) {
+                                    "$ip: TCP/TLS ERROR: ${e.javaClass.simpleName}: ${e.message}"
                                 }
-                            } catch (e: Exception) {
-                                "TLS ERROR: ${e.javaClass.simpleName}: ${e.message}"
                             }
-                            val result = "DNS/IP: $dns\\n$tls"
+                            val result = "DNS/IP: $dns\\n" + checks.joinToString("\\n")
                             (context as? android.app.Activity)?.runOnUiThread { diagnostic = result }
                         }.start()
-                    }) { Text("فحص DNS وTLS للموقع") }
+                    }) { Text("فحص كل عناوين IP وTLS") }
               '''
               if anchor not in s: raise SystemExit("Diagnostic UI anchor missing")
               s = s.replace(anchor, button + "\n" + anchor, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 21', 'versionCode = 22').replace('versionName = "3.2"', 'versionName = "3.2"')
+          gs = g.read_text().replace('versionCode = 21', 'versionCode = 23').replace('versionName = "3.2"', 'versionName = "3.2"')
           g.write_text(gs)
-          Path("README.md").write_text("# Cima Data Extractor v3.2\\n\\nAdds DNS resolution and verified TLS handshake diagnostics for the site. Certificate validation remains enabled.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v3.3\\n\\nTests TCP connectivity and verified TLS handshake separately for every resolved site IP. Certificate validation remains enabled.\\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
