@@ -1095,7 +1095,7 @@ jobs:
                     }) { Text("فحص TCP وTLS مع التحقق من اسم النطاق") }
               '''
               if anchor not in s: raise SystemExit("Diagnostic UI anchor missing")
-              s = s.replace(anchor, button + "\\n" + anchor, 1)
+              s = s.replace(anchor, button + "\n" + anchor, 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
           gs = g.read_text().replace('versionCode = 23', 'versionCode = 24').replace('versionName = "3.3"', 'versionName = "3.4"')
