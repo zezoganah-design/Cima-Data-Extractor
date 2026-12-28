@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v2.7
+name: Build Cima Data Extractor APK v3.3
 
 on:
   workflow_dispatch:
@@ -1041,7 +1041,7 @@ jobs:
           PY
       - name: Verify project version and popup handling v2.8
         run: |
-          grep 'versionName = "3.2"' app/build.gradle.kts
+          grep 'versionName = "3.3"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
@@ -1050,14 +1050,14 @@ jobs:
 
       - name: Verify project version and WebView diagnostics v2.9
         run: |
-          grep 'versionName = "3.2"' app/build.gradle.kts
+          grep 'versionName = "3.3"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
       - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "3.2"' app/build.gradle.kts
+          grep 'versionName = "3.3"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -1065,12 +1065,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v3.2
+          name: Cima-Data-Extractor-APK-v3.3
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v3.2
+          name: Cima-Data-Extractor-Source-v3.3
           path: |
             app/src/
             app/build.gradle.kts
