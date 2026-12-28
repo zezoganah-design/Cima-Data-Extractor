@@ -171,6 +171,80 @@ jobs:
           
           private const val MAX_PAGES = 50"""
           )
+          replace_once(
+              'var playerTitle by remember { mutableStateOf("") }',
+              '''var playerTitle by remember { mutableStateOf("") }
+              var pendingMediaLookupItem by remember { mutableStateOf<MediaItem?>(null) }'''
+          )
+          replace_once(
+              '                                            if (item.image.isNotBlank())',
+              '''                                            OutlinedButton(
+                                                  onClick = {
+                                                      pendingMediaLookupItem = item
+                                                      address = item.url
+                                                      showResults = false
+                                                      status = "جارٍ فحص الصفحة بحثًا عن رابط فيديو مباشر متاح..."
+                                                      webView?.loadUrl(item.url)
+                                                  },
+                                                  modifier = Modifier.fillMaxWidth()
+                                              ) { Text("العثور على رابط تشغيل متاح") }
+                                              if (item.image.isNotBlank())'''
+          )
+          replace_once(
+              '''                                        override fun onPageFinished(view: WebView, url: String) {
+                                                      address = url
+                                                      if (autoExtracting) {''',
+              '''                                        override fun onPageFinished(view: WebView, url: String) {
+                                                      address = url
+                                                      val lookupItem = pendingMediaLookupItem
+                                                      if (lookupItem != null && url.startsWith(lookupItem.url)) {
+                                                          view.evaluateJavascript(MEDIA_DISCOVERY_SCRIPT) { raw ->
+                                                              try {
+                                                                  val decoded = org.json.JSONTokener(raw).nextValue()
+                                                                  val candidates = decoded as? JSONArray ?: JSONArray()
+                                                                  val found = if (candidates.length() > 0) candidates.optString(0) else ""
+                                                                  if (found.startsWith("https://") || found.startsWith("http://")) {
+                                                                      playerTitle = lookupItem.title
+                                                                      playerUrl = found
+                                                                      pendingMediaLookupItem = null
+                                                                      status = "تم العثور على رابط فيديو ظاهر في الصفحة."
+                                                                  } else {
+                                                                      pendingMediaLookupItem = null
+                                                                      showResults = true
+                                                                      status = "لم يظهر رابط فيديو مباشر في الصفحة. قد يكون المشغل محميًا أو يحتاج رابطًا مصرحًا به يدويًا."
+                                                                  }
+                                                              } catch (_: Exception) {
+                                                                  pendingMediaLookupItem = null
+                                                                  showResults = true
+                                                                  status = "تعذر قراءة مصادر الفيديو الظاهرة في الصفحة."
+                                                              }
+                                                          }
+                                                      } else if (autoExtracting) {'''
+          )
+          replace_once(
+              'private val EXTRACT_SCRIPT = """',
+              '''// Finds only direct media URLs explicitly exposed in the rendered page DOM.
+          private val MEDIA_DISCOVERY_SCRIPT = """
+          (function() {
+            const found = new Set();
+            const add = value => {
+              if (!value) return;
+              try {
+                const u = new URL(value, document.baseURI);
+                if (!/^https?:$/i.test(u.protocol)) return;
+                if (/\\.(mp4|m3u8)(?:$|[?#])/i.test(u.href)) found.add(u.href);
+              } catch (_) {}
+            };
+            document.querySelectorAll("video[src], video source[src], source[src]").forEach(el => add(el.currentSrc || el.src || el.getAttribute("src")));
+            document.querySelectorAll('meta[property="og:video"], meta[property="og:video:url"], meta[name="twitter:player:stream"]').forEach(el => add(el.content));
+            document.querySelectorAll("a[href]").forEach(el => add(el.href));
+            return Array.from(found);
+          })()
+          """.trimIndent()
+
+          private val EXTRACT_SCRIPT = """'''
+          )
+
           p.write_text(s)
           
           g = Path("app/build.gradle.kts")
