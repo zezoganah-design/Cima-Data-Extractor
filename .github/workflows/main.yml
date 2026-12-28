@@ -29,6 +29,30 @@ jobs:
         run: |
           unzip -o Cima-Data-Extractor-Android-v1.zip -d .
 
+      - name: Fix Java and Kotlin targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+
+          s = s.replace(
+              '    buildFeatures { compose = true }',
+              '''    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              buildFeatures { compose = true }'''
+          )
+
+          p.write_text(s)
+          print("JVM targets updated to Java 17")
+          PY
+
       - name: Build APK
         run: gradle :app:assembleDebug
 
