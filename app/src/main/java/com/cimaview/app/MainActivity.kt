@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var chromeButton: Button
+    private val popupViews = mutableListOf<WebView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,8 +71,8 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             loadsImagesAutomatically = true
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             mediaPlaybackRequiresUserGesture = true
             userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
@@ -80,7 +81,48 @@ class MainActivity : Activity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
         }
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message
+            ): Boolean {
+                val popup = WebView(this@MainActivity)
+                popup.settings.javaScriptEnabled = true
+                popup.settings.domStorageEnabled = true
+                popup.settings.javaScriptCanOpenWindowsAutomatically = true
+                popup.settings.setSupportMultipleWindows(false)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+                popupViews.add(popup)
+                var opened = false
+                fun openPopupUrl(url: String) {
+                    if (opened || url == "about:blank") return
+                    opened = true
+                    try {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: Exception) {
+                        status.text = "تعذر فتح نافذة الإعلان خارج التطبيق"
+                    }
+                    popup.stopLoading()
+                    popupViews.remove(popup)
+                    popup.destroy()
+                }
+                popup.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                        openPopupUrl(request.url.toString())
+                        return true
+                    }
+                    override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                        openPopupUrl(url)
+                    }
+                }
+                val transport = resultMsg.obj as WebView.WebViewTransport
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 return false
@@ -155,6 +197,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        popupViews.toList().forEach {
+            it.stopLoading()
+            it.destroy()
+        }
+        popupViews.clear()
         if (this::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
