@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v2.2
+name: Build Cima Data Extractor APK v2.3
 
 on:
   workflow_dispatch:
@@ -443,7 +443,7 @@ jobs:
           """)
           PY
 
-      - name: Apply v2.2 automatic ad-return retry
+      - name: Apply v2.3 automatic ad-return retry
         shell: bash
         run: |
           python3 - <<'PY'
@@ -541,16 +541,23 @@ jobs:
                         '    var pendingMediaLookupItem by remember { mutableStateOf<MediaItem?>(null) }\n    var filmPageUrl by remember { mutableStateOf("") }\n    var watchClickCount by remember { mutableIntStateOf(0) }')
           s = s.replace('                                            pendingMediaLookupItem = item\n                                            address = item.url',
                         '                                            pendingMediaLookupItem = item\n                                            filmPageUrl = item.url\n                                            watchClickCount = 0\n                                            address = item.url')
-          s = s.replace('Cima Data Extractor v2.1', 'Cima Data Extractor v2.2')
+          s = s.replace('Cima Data Extractor v2.1', 'Cima Data Extractor v2.3')
           classify = '''private val PAGE_CLASSIFY_SCRIPT = """
           (function() {
             const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
-            const nodes = Array.from(document.querySelectorAll("a,button,[role=button],li,[data-server],.server,.servers,.server-list,.player,.watch"));
-            const labels = nodes.filter(visible).map(el => ((el.innerText || el.getAttribute("aria-label") || "") + " " + (el.className || "")).toLowerCase());
-            const hasServerWord = labels.some(t => /server|سيرفر|مشغل|player|watch server|مشاهدة من/.test(t));
-            const hasEmbedFrame = Array.from(document.querySelectorAll("iframe")).some(f => /embed|player|watch|video|stream/i.test(f.src || ""));
-            const hasServerLink = Array.from(document.querySelectorAll("a[href]")).some(a => /server|سيرفر|embed|player|watch|stream/i.test((a.innerText || "") + " " + a.href));
-            return {serverPage: hasServerWord || hasEmbedFrame || hasServerLink};
+            const textOf = el => ((el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "") + " " + (el.className || "") + " " + (el.id || "")).toLowerCase();
+            const serverSelectors = "[data-server],.server,.servers,.server-list,.server-list li,.servers-list,.server-item,.server-tab,.server_name,.server-name,.host,.host-list,.tabs-server";
+            const serverNodes = Array.from(document.querySelectorAll(serverSelectors + ",a,button,[role=button],li"));
+            const serverLabels = serverNodes.filter(visible).map(textOf);
+            const hasNamedServer = serverLabels.some(t => /server|سيرفر|سيرفرات|مشغل|مشاهدة من|watch server|vidsrc|vid\s*\d|server\s*\d/.test(t));
+            const playerSelectors = "video,audio,.jwplayer,.video-js,.plyr,#player,#video-player,#watch-player,.player,.video-player,.embed-responsive,.responsive-player";
+            const hasVisiblePlayer = Array.from(document.querySelectorAll(playerSelectors)).some(visible);
+            const hasVisibleFrame = Array.from(document.querySelectorAll("iframe")).some(visible);
+            const hasEmbedFrame = Array.from(document.querySelectorAll("iframe")).some(f => /embed|player|watch|video|stream|server/i.test(f.src || ""));
+            const hasVideoResource = Array.from(document.querySelectorAll("video source,video[src],source[src]")).some(el => !!(el.src || el.getAttribute("src")));
+            const hasServerLink = Array.from(document.querySelectorAll("a[href]")).some(a => visible(a) && /server|سيرفر|سيرفرات|embed|player|watch|stream/i.test(textOf(a) + " " + a.href));
+            const hasServerAndPlayerLayout = (hasNamedServer || serverNodes.filter(visible).length >= 2) && (hasVisiblePlayer || hasVisibleFrame || hasVideoResource);
+            return {serverPage: hasNamedServer || hasEmbedFrame || hasServerAndPlayerLayout || (hasVisiblePlayer && hasServerLink), namedServers: hasNamedServer, player: hasVisiblePlayer || hasVisibleFrame || hasVideoResource, visibleControls: serverNodes.filter(visible).length};
           })()
           """.trimIndent()
 
@@ -569,9 +576,9 @@ jobs:
             const norm = s =>''', 1)
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gradle = g.read_text().replace('versionCode = 11', 'versionCode = 12').replace('versionName = "2.1"', 'versionName = "2.2"')
+          gradle = g.read_text().replace('versionCode = 11', 'versionCode = 13').replace('versionName = "2.1"', 'versionName = "2.3"')
           g.write_text(gradle)
-          Path("README.md").write_text("""# Cima Data Extractor v2.2
+          Path("README.md").write_text("""# Cima Data Extractor v2.3
           
           Adds automatic return/retry for intermediate advertising pages during the public
           film-to-server navigation flow. It retries up to eight times and proceeds only
@@ -579,14 +586,14 @@ jobs:
           paywalls, cross-origin browser restrictions, or protected streams.
           """)
           PY
-      - name: Set release labels v2.2
+      - name: Set release labels v2.3
         run: |
-          sed -i 's/v2.1/v2.2/g' README.md
-          sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.2/g' .github/workflows/main.yml
-          sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.2/g' .github/workflows/main.yml
+          sed -i 's/v2.1/v2.3/g' README.md
+          sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.3/g' .github/workflows/main.yml
+          sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.3/g' .github/workflows/main.yml
       - name: Verify project version and player dependency
         run: |
-          grep 'versionName = "2.2"' app/build.gradle.kts
+          grep 'versionName = "2.3"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -594,12 +601,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.2
+          name: Cima-Data-Extractor-APK-v2.3
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.1 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.2
+          name: Cima-Data-Extractor-Source-v2.3
           path: |
             app/src/
             app/build.gradle.kts
