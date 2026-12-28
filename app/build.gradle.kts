@@ -29,8 +29,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
 
-    dependencies {
-        implementation("androidx.browser:browser:1.8.0")
-    }
+dependencies {
+    implementation("androidx.browser:browser:1.8.0")
 }
