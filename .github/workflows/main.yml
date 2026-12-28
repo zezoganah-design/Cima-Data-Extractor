@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v2.0
+name: Build Cima Data Extractor APK v2.2
 
 on:
   workflow_dispatch:
@@ -589,24 +589,17 @@ jobs:
           grep 'versionName = "2.2"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
-      - name: Set release labels v2.2
-        run: |
-          sed -i 's/v2.0/v2.1/g' README.md
-      - name: Verify project version and player dependency
-        run: |
-          grep 'versionName = "2.1"' app/build.gradle.kts
-          grep 'media3-exoplayer' app/build.gradle.kts
       - name: Build debug APK
         run: gradle :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.1
+          name: Cima-Data-Extractor-APK-v2.2
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.1 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.1
+          name: Cima-Data-Extractor-Source-v2.2
           path: |
             app/src/
             app/build.gradle.kts
