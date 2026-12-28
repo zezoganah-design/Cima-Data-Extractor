@@ -442,7 +442,154 @@ jobs:
           or protected streams. Automatic selection depends on the website's current page structure.
           """)
           PY
-      - name: Set release labels v2.1
+
+      - name: Apply v2.2 automatic ad-return retry
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          start = s.index("                                            val lookupItem = pendingMediaLookupItem")
+          marker = "                                            } else if (autoExtracting) {"
+          end = s.index(marker, start) + len(marker)
+          replacement = '''                                            val lookupItem = pendingMediaLookupItem
+                                                      if (lookupItem != null) {
+                                                          val filmUrl = filmPageUrl.ifBlank { lookupItem.url }
+                                                          val filmUri = Uri.parse(filmUrl)
+                                                          val currentUri = Uri.parse(url)
+                                                          val isFilmDetailsPage = currentUri.host == filmUri.host &&
+                                                              (currentUri.path ?: "").trimEnd('/') == (filmUri.path ?: "").trimEnd('/')
+                                                          if (isFilmDetailsPage) {
+                                                              lateinit var tapWatch: (Int) -> Unit
+                                                              tapWatch = { attempt ->
+                                                                  view.evaluateJavascript(AUTO_WATCH_SCRIPT) { raw ->
+                                                                      try {
+                                                                          val result = org.json.JSONTokener(raw).nextValue() as? JSONObject ?: JSONObject()
+                                                                          if (result.optBoolean("clicked")) {
+                                                                              watchClickCount += 1
+                                                                              status = "تم الضغط؛ جارٍ التحقق من الصفحة التالية..."
+                                                                          } else if (attempt < 12) {
+                                                                              status = "جارٍ البحث عن زر مشاهدة الآن..."
+                                                                              view.postDelayed({ tapWatch(attempt + 1) }, 900)
+                                                                          } else {
+                                                                              pendingMediaLookupItem = null
+                                                                              showResults = true
+                                                                              status = "لم أتمكن من تحديد زر مشاهدة الآن."
+                                                                          }
+                                                                      } catch (_: Exception) {
+                                                                          if (attempt < 12) view.postDelayed({ tapWatch(attempt + 1) }, 900)
+                                                                      }
+                                                                  }
+                                                              }
+                                                              view.postDelayed({ tapWatch(1) }, 600)
+                                                          } else {
+                                                              view.evaluateJavascript(PAGE_CLASSIFY_SCRIPT) { raw ->
+                                                                  val classification = try {
+                                                                      org.json.JSONTokener(raw).nextValue() as? JSONObject ?: JSONObject()
+                                                                  } catch (_: Exception) { JSONObject() }
+                                                                  if (!classification.optBoolean("serverPage")) {
+                                                                      if (watchClickCount < 8) {
+                                                                          status = "تم اكتشاف صفحة وسيطة/إعلان؛ الرجوع للفيلم وإعادة المحاولة..."
+                                                                          view.postDelayed({
+                                                                              if (pendingMediaLookupItem != null) view.loadUrl(filmUrl)
+                                                                          }, 900)
+                                                                      } else {
+                                                                          pendingMediaLookupItem = null
+                                                                          showResults = true
+                                                                          status = "توقفت بعد 8 محاولات؛ الموقع لم يصل إلى صفحة السيرفرات."
+                                                                      }
+                                                                  } else {
+                                                                      lateinit var inspectAndSelectServer: (Int) -> Unit
+                                                                      inspectAndSelectServer = { attempt ->
+                                                                          val script = SERVER_AUTOMATION_SCRIPT.replace("__SERVER_INDEX__", (attempt - 1).toString())
+                                                                          view.evaluateJavascript(script) { resultRaw ->
+                                                                              try {
+                                                                                  val result = org.json.JSONTokener(resultRaw).nextValue() as? JSONObject ?: JSONObject()
+                                                                                  val found = result.optString("url", "")
+                                                                                  if (found.startsWith("https://") || found.startsWith("http://")) {
+                                                                                      playerTitle = lookupItem.title
+                                                                                      playerUrl = found
+                                                                                      pendingMediaLookupItem = null
+                                                                                      showResults = false
+                                                                                      status = "تم العثور على مصدر تشغيل؛ جارٍ فتح المشغل الداخلي."
+                                                                                  } else if (attempt < 25) {
+                                                                                      status = "جارٍ فحص السيرفرات..."
+                                                                                      view.postDelayed({ inspectAndSelectServer(attempt + 1) }, 2500)
+                                                                                  } else {
+                                                                                      pendingMediaLookupItem = null
+                                                                                      showResults = true
+                                                                                      status = "وصلنا لصفحة السيرفرات، لكن لم يظهر رابط فيديو مباشر متاح."
+                                                                                  }
+                                                                              } catch (_: Exception) {
+                                                                                  if (attempt < 25) view.postDelayed({ inspectAndSelectServer(attempt + 1) }, 2500)
+                                                                                  else {
+                                                                                      pendingMediaLookupItem = null
+                                                                                      showResults = true
+                                                                                      status = "تعذر فحص السيرفرات تلقائيًا."
+                                                                                  }
+                                                                              }
+                                                                          }
+                                                                      }
+                                                                      view.postDelayed({ inspectAndSelectServer(1) }, 1000)
+                                                                  }
+                                                              }
+                                                          }
+                                                      } else if (autoExtracting) {'''
+          s = s[:start] + replacement + s[end:]
+          s = s.replace('    var pendingMediaLookupItem by remember { mutableStateOf<MediaItem?>(null) }',
+                        '    var pendingMediaLookupItem by remember { mutableStateOf<MediaItem?>(null) }\n    var filmPageUrl by remember { mutableStateOf("") }\n    var watchClickCount by remember { mutableIntStateOf(0) }')
+          s = s.replace('                                            pendingMediaLookupItem = item\n                                            address = item.url',
+                        '                                            pendingMediaLookupItem = item\n                                            filmPageUrl = item.url\n                                            watchClickCount = 0\n                                            address = item.url')
+          s = s.replace('Cima Data Extractor v2.1', 'Cima Data Extractor v2.2')
+          classify = '''private val PAGE_CLASSIFY_SCRIPT = """
+          (function() {
+            const visible = el => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+            const nodes = Array.from(document.querySelectorAll("a,button,[role=button],li,[data-server],.server,.servers,.server-list,.player,.watch"));
+            const labels = nodes.filter(visible).map(el => ((el.innerText || el.getAttribute("aria-label") || "") + " " + (el.className || "")).toLowerCase());
+            const hasServerWord = labels.some(t => /server|سيرفر|مشغل|player|watch server|مشاهدة من/.test(t));
+            const hasEmbedFrame = Array.from(document.querySelectorAll("iframe")).some(f => /embed|player|watch|video|stream/i.test(f.src || ""));
+            const hasServerLink = Array.from(document.querySelectorAll("a[href]")).some(a => /server|سيرفر|embed|player|watch|stream/i.test((a.innerText || "") + " " + a.href));
+            return {serverPage: hasServerWord || hasEmbedFrame || hasServerLink};
+          })()
+          """.trimIndent()
+
+          '''
+          if 'private val PAGE_CLASSIFY_SCRIPT' not in s:
+              s = s.replace('private val AUTO_WATCH_SCRIPT = """', classify + 'private val AUTO_WATCH_SCRIPT = """', 1)
+          s = s.replace('''(function() {
+            const norm = s =>''', '''(function() {
+            try {
+              document.querySelectorAll('a[target="_blank"]').forEach(a => a.target = "_self");
+              window.open = function(url) {
+                if (url) window.location.href = new URL(url, document.baseURI).href;
+                return null;
+              };
+            } catch (_) {}
+            const norm = s =>''', 1)
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gradle = g.read_text().replace('versionCode = 11', 'versionCode = 12').replace('versionName = "2.1"', 'versionName = "2.2"')
+          g.write_text(gradle)
+          Path("README.md").write_text("""# Cima Data Extractor v2.2
+          
+          Adds automatic return/retry for intermediate advertising pages during the public
+          film-to-server navigation flow. It retries up to eight times and proceeds only
+          when server/player indicators are detected. It cannot bypass DRM, login, CAPTCHA,
+          paywalls, cross-origin browser restrictions, or protected streams.
+          """)
+          PY
+      - name: Set release labels v2.2
+        run: |
+          sed -i 's/v2.1/v2.2/g' README.md
+          sed -i 's/Cima-Data-Extractor-APK-v2.1/Cima-Data-Extractor-APK-v2.2/g' .github/workflows/main.yml
+          sed -i 's/Cima-Data-Extractor-Source-v2.1/Cima-Data-Extractor-Source-v2.2/g' .github/workflows/main.yml
+      - name: Verify project version and player dependency
+        run: |
+          grep 'versionName = "2.2"' app/build.gradle.kts
+          grep 'media3-exoplayer' app/build.gradle.kts
+
+      - name: Set release labels v2.2
         run: |
           sed -i 's/v2.0/v2.1/g' README.md
       - name: Verify project version and player dependency
