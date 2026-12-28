@@ -100,15 +100,17 @@ class MainActivity : Activity() {
                     javaScriptEnabled = true
                     domStorageEnabled = true
                     javaScriptCanOpenWindowsAutomatically = true
-                    setSupportMultipleWindows(false)
+                    setSupportMultipleWindows(true)
                     loadsImagesAutomatically = true
-                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
                 }
                 CookieManager.getInstance().apply {
                     setAcceptCookie(true)
                     setAcceptThirdPartyCookies(popup, true)
                 }
+                // Give the film/player window the same Chrome handling as the main WebView.
+                popup.webChromeClient = webView.webChromeClient
                 popup.visibility = View.INVISIBLE
                 webContainer.addView(popup, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
