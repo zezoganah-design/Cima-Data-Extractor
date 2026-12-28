@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
-    private val diagnosticLog = StringBuilder("CimaView 1.2.9 diagnostic\n")
+    private val diagnosticLog = StringBuilder("CimaView 1.2.11 diagnostic\n")
     private val diagnosticBridge = object {
         @JavascriptInterface
         fun report(line: String) {
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
 
                     override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
                         installClickTracker(v)
-                        // Show a popup only when it reaches the known film-details route.
+                        // Show a popup only when it reaches the known content-details route.
                         // Ad hosts can change, so no ad-domain list is needed.
                         if (isFilmDetailsUrl(url)) {
                             mainWebView.visibility = View.GONE
@@ -287,10 +287,10 @@ class MainActivity : Activity() {
               window.__cimaLastActionAt = 0;
               window.__cimaLastFilmUrl = null;
 
-              function validFilmUrl(value) {
+              function validContentUrl(value) {
                 try {
                   var u = new URL(value, location.href);
-                  return (u.hostname === "cimaa4u.live" || u.hostname === "www.cimaa4u.live") && u.pathname.indexOf("/film/") === 0 ? u.href : "";
+                  return (u.hostname === "cimaa4u.live" || u.hostname === "www.cimaa4u.live") && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0) ? u.href : "";
                 } catch (ignored) { return ""; }
               }
 
@@ -307,7 +307,7 @@ class MainActivity : Activity() {
                   links.forEach(function(a) {
                     if (seen.has(a)) return;
                     seen.add(a);
-                    var url = validFilmUrl(a.href);
+                    var url = validContentUrl(a.href);
                     if (!url) return;
                     var r = a.getBoundingClientRect();
                     var coversPoint = x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2;
@@ -321,7 +321,7 @@ class MainActivity : Activity() {
                 }
                 if (!found.length && e.target && e.target.closest) {
                   var direct = e.target.closest("a[href]");
-                  if (direct) { var directUrl = validFilmUrl(direct.href); if (directUrl) return directUrl; }
+                  if (direct) { var directUrl = validContentUrl(direct.href); if (directUrl) return directUrl; }
                 }
                 found.sort(function(a,b) { return a.area - b.area; });
                 return found.length ? found[0].url : "";
@@ -447,7 +447,7 @@ class MainActivity : Activity() {
             val uri = Uri.parse(rawUrl)
             uri.scheme.equals("https", ignoreCase = true) &&
                 uri.host.equals("cimaa4u.live", ignoreCase = true) &&
-                uri.path.orEmpty().startsWith("/film/")
+                uri.path.orEmpty().let { it.startsWith("/film/") || it.startsWith("/episode/") }
         } catch (_: Exception) {
             false
         }
