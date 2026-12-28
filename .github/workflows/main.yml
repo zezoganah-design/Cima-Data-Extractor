@@ -839,47 +839,46 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
-          s = s.replace('    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }',
-                        '    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }\\n    var diagnostic by remember { mutableStateOf("لم يبدأ فحص الاتصال بعد.") }', 1)
-          s = s.replace('                    Text(status, style = MaterialTheme.typography.bodySmall)',
-                        '                    Text(status, style = MaterialTheme.typography.bodySmall)\\n                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)',
-                        1)
-          old = '''                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                            super.onReceivedError(view, request, error)
-                                            if (request.isForMainFrame) {
-                                                address = request.url.toString()
-                                                status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
-                                            }
-                                        }'''
-          new = '''                                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                                            super.onPageStarted(view, url, favicon)
-                                            diagnostic = "بدأ الاتصال بالصفحة الرئيسية: $url"
-                                        }
-                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                            super.onReceivedError(view, request, error)
-                                            if (request.isForMainFrame) {
-                                                address = request.url.toString()
-                                                val packageInfo = WebView.getCurrentWebViewPackage()
-                                                val webViewVersion = packageInfo?.versionName ?: "غير معروف"
-                                                diagnostic = "فشل إطار الصفحة الرئيسي؛ URL=${request.url}; errorCode=${error.errorCode}; description=${error.description}; WebView=${packageInfo?.packageName ?: "غير معروف"} / $webViewVersion; view.url=${view.url}"
-                                                status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"
-                                            }
-                                        }'''
-          if old not in s: raise SystemExit("Main-frame error callback anchor not found")
-          s = s.replace(old, new, 1)
-          old_http = '''                                                status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."'''
-          new_http = '''                                                diagnostic = "استجابة HTTP للصفحة الرئيسية: URL=${request.url}; HTTP=${errorResponse.statusCode}; reason=${errorResponse.reasonPhrase}; WebView=${WebView.getCurrentWebViewPackage()?.versionName ?: "غير معروف"}"
-                                                status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}؛ تحقق من الرابط أو حظر المتصفح المدمج."'''
-          if old_http not in s: raise SystemExit("HTTP diagnostic anchor not found")
-          s = s.replace(old_http, new_http, 1)
-          s = s.replace("Cima Data Extractor v2.8", "Cima Data Extractor v2.9", 1)
+          state = '    var status by remember { mutableStateOf("افتح صفحة عامة من الموقع ثم اضغط بدء الاستخراج التلقائي.") }'
+          if "var diagnostic by remember" not in s:
+              if state not in s: raise SystemExit("Status state anchor missing")
+              s = s.replace(state, state + '\\n    var diagnostic by remember { mutableStateOf("لم يبدأ فحص الاتصال بعد.") }', 1)
+          ui = '                    Text(status, style = MaterialTheme.typography.bodySmall)'
+          if 'تفاصيل الاتصال: $diagnostic' not in s:
+              if ui not in s: raise SystemExit("Status UI anchor missing")
+              s = s.replace(ui, ui + '\\n                    Text("تفاصيل الاتصال: $diagnostic", style = MaterialTheme.typography.bodySmall)', 1)
+          # Inject diagnostic assignment immediately before the existing main-frame error status line.
+          needle = 'status = "تعذر تحميل الصفحة داخل التطبيق: ${error.description} (رمز ${error.errorCode})"'
+          if 'diagnostic = "فشل إطار الصفحة الرئيسي' not in s:
+              lines = s.splitlines()
+              out = []
+              inserted = False
+              for line in lines:
+                  if needle in line and not inserted:
+                      indent = line[:len(line)-len(line.lstrip())]
+                      out.append(indent + 'val packageInfo = WebView.getCurrentWebViewPackage()')
+                      out.append(indent + 'diagnostic = "فشل إطار الصفحة الرئيسي؛ URL=${request.url}; errorCode=${error.errorCode}; description=${error.description}; WebView=${packageInfo?.packageName ?: "غير معروف"} / ${packageInfo?.versionName ?: "غير معروف"}; view.url=${view.url}"')
+                      inserted = True
+                  out.append(line)
+              if not inserted: raise SystemExit("Main-frame status line missing")
+              s = "\\n".join(out) + "\\n"
+          if 'diagnostic = "استجابة HTTP للصفحة الرئيسية' not in s:
+              lines = s.splitlines()
+              out = []
+              for line in lines:
+                  if 'status = "الموقع ردّ برمز HTTP ${errorResponse.statusCode}' in line:
+                      indent = line[:len(line)-len(line.lstrip())]
+                      out.append(indent + 'diagnostic = "استجابة HTTP: URL=${request.url}; HTTP=${errorResponse.statusCode}; reason=${errorResponse.reasonPhrase}; WebView=${WebView.getCurrentWebViewPackage()?.versionName ?: "غير معروف"}"')
+                  out.append(line)
+              s = "\\n".join(out) + "\\n"
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 18', 'versionCode = 19').replace('versionName = "2.9"', 'versionName = "2.9"')
+          gs = g.read_text().replace('versionCode = 18', 'versionCode = 19').replace('versionName = "2.8"', 'versionName = "2.9"')
           g.write_text(gs)
-          Path("README.md").write_text("# Cima Data Extractor v2.9\\n\\nAdds a persistent diagnostic line for main-frame WebView navigation, including the failing URL, Android WebView error code and description, and installed WebView package/version. No cookies or authorization headers are displayed.\\n")
+          Path("README.md").write_text("# Cima Data Extractor v2.9\\n\\nVisible WebView main-frame diagnostics.\\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
@@ -890,7 +889,7 @@ jobs:
           grep 'onCreateWindow' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'setSupportMultipleWindows(true)' app/src/main/java/com/cima/extractor/MainActivity.kt
 
-      - name: Verify project version and WebView diagnostics v2.8
+      - name: Verify project version and WebView diagnostics v2.9
         run: |
           grep 'versionName = "2.9"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
