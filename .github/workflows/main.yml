@@ -777,7 +777,7 @@ jobs:
           s = s.replace("Cima Data Extractor v2.5", "Cima Data Extractor v2.7")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.7"')
+          gs = g.read_text().replace('versionCode = 15', 'versionCode = 17').replace('versionName = "2.5"', 'versionName = "2.8"')
           g.write_text(gs)
           Path("README.md").write_text("""# Cima Data Extractor v2.7
 
@@ -787,16 +787,80 @@ jobs:
           exposed, accessible sources.
           """)
           PY
-      - name: Verify project version and WebView diagnostics v2.7
+      - name: Handle JavaScript popup navigation v2.8
+        shell: bash
         run: |
-          grep 'versionName = "2.7"' app/build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          s = s.replace("import android.webkit.CookieManager", """import android.webkit.CookieManager
+          import android.webkit.WebChromeClient
+          import android.os.Message""", 1)
+          anchor = """                                    settings.javaScriptCanOpenWindowsAutomatically = true
+                                    CookieManager.getInstance().setAcceptCookie(true)"""
+          replacement = """                                    settings.javaScriptCanOpenWindowsAutomatically = true
+                                    settings.setSupportMultipleWindows(true)
+                                    val parentWebView = this
+                                    webChromeClient = object : WebChromeClient() {
+                                        override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                                            val popup = WebView(ctx)
+                                            popup.settings.javaScriptEnabled = true
+                                            popup.settings.domStorageEnabled = true
+                                            popup.webViewClient = object : WebViewClient() {
+                                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                                    val target = request.url.toString()
+                                                    if (request.url.scheme == "http" || request.url.scheme == "https") {
+                                                        parentWebView.post { parentWebView.loadUrl(target) }
+                                                    }
+                                                    return true
+                                                }
+                                            }
+                                            val transport = resultMsg?.obj as? WebView.WebViewTransport ?: run {
+                                                popup.destroy()
+                                                return false
+                                            }
+                                            transport.webView = popup
+                                            resultMsg.sendToTarget()
+                                            return true
+                                        }
+                                    }
+                                    CookieManager.getInstance().setAcceptCookie(true)"""
+          if anchor not in s:
+              raise SystemExit("Popup WebView insertion anchor not found")
+          s = s.replace(anchor, replacement, 1)
+          s = s.replace("Cima Data Extractor v2.7", "Cima Data Extractor v2.8")
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          gs = g.read_text().replace('versionCode = 17', 'versionCode = 18').replace('versionName = "2.8"', 'versionName = "2.8"')
+          g.write_text(gs)
+          Path("README.md").write_text("""# Cima Data Extractor v2.8
+
+          Adds handling for JavaScript-created popup windows by routing ordinary HTTP/HTTPS
+          popup navigations back into the main WebView. Keeps TLS certificate validation enabled.
+          Main-frame network diagnostics and public direct-media discovery remain available.
+          This does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.
+          """)
+          PY
+      - name: Verify project version and popup handling v2.8
+        run: |
+          grep 'versionName = "2.8"' app/build.gradle.kts
+          grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
+          grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
+          grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
+          grep 'onCreateWindow' app/src/main/java/com/cima/extractor/MainActivity.kt
+          grep 'setSupportMultipleWindows(true)' app/src/main/java/com/cima/extractor/MainActivity.kt
+
+      - name: Verify project version and WebView diagnostics v2.8
+        run: |
+          grep 'versionName = "2.8"' app/build.gradle.kts
           grep 'onReceivedError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'onReceivedHttpError' app/src/main/java/com/cima/extractor/MainActivity.kt
           grep 'userAgentString' app/src/main/java/com/cima/extractor/MainActivity.kt
 
-      - name: Verify project version and player dependency v2.7
+      - name: Verify project version and player dependency v2.8
         run: |
-          grep 'versionName = "2.7"' app/build.gradle.kts
+          grep 'versionName = "2.8"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
 
       - name: Build debug APK
@@ -804,12 +868,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v2.7
+          name: Cima-Data-Extractor-APK-v2.8
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload v2.7 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v2.7
+          name: Cima-Data-Extractor-Source-v2.8
           path: |
             app/src/
             app/build.gradle.kts
