@@ -151,7 +151,7 @@ class MainActivity : Activity() {
                         if ((scheme != "http" && scheme != "https") ||
                             (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                             status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
-                            replayLastUserAction()
+                            continueToCapturedFilm()
                             return true
                         }
                         return false
@@ -169,7 +169,7 @@ class MainActivity : Activity() {
                             status.text = "تم التعرف على صفحة تفاصيل الفيلم: " + url
                         } else if (webView !== popup) {
                             status.text = "تم منع نافذة غير معتمدة؛ جارٍ متابعة الإجراء الأصلي: " + url
-                            replayLastUserAction()
+                            continueToCapturedFilm()
                         }
                     }
 
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
                 if ((scheme != "http" && scheme != "https") ||
                     (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                     status.text = "تم منع الانتقال إلى رابط خارجي: " + target
-                    replayLastUserAction()
+                    continueToCapturedFilm()
                     return true
                 }
                 status.text = "انتقال إلى: " + target
@@ -298,6 +298,12 @@ class MainActivity : Activity() {
               document.addEventListener('touchstart', rememberAction, true);
               document.addEventListener('click', rememberAction, true);
 
+              window.__cimaTakeLastFilmUrl = function() {
+                var value = window.__cimaLastFilmUrl || '';
+                window.__cimaLastFilmUrl = null;
+                return value;
+              };
+
               window.__cimaReplayLastAction = function() {
                 var age = Date.now() - (window.__cimaLastActionAt || 0);
                 var filmUrl = window.__cimaLastFilmUrl;
@@ -346,6 +352,34 @@ class MainActivity : Activity() {
                 status.text = "تم تجاوز الإعلان وإعادة تنفيذ الضغطة تلقائيًا"
             } else {
                 status.text = "تم منع الإعلان؛ لا يوجد إجراء سابق صالح لإعادته"
+            }
+        }
+    }
+
+    private fun continueToCapturedFilm() {
+        // Close the ad popup first, then continue in the original page using the
+        // film URL captured from the user's actual tap (not a synthetic click).
+        pendingPopup?.let { popup ->
+            webContainer.removeView(popup)
+            popup.stopLoading()
+            popup.destroy()
+            pendingPopup = null
+        }
+        webView = mainWebView
+        mainWebView.visibility = View.VISIBLE
+
+        mainWebView.evaluateJavascript(
+            "(function(){return window.__cimaTakeLastFilmUrl ? window.__cimaTakeLastFilmUrl() : '';})()"
+        ) { rawResult ->
+            val filmUrl = runCatching {
+                org.json.JSONTokener(rawResult ?: "\"\"").nextValue() as? String
+            }.getOrNull()
+
+            if (!filmUrl.isNullOrBlank() && isFilmDetailsUrl(filmUrl)) {
+                status.text = "تم تجاوز الإعلان؛ جارٍ فتح صفحة الفيلم مباشرة"
+                mainWebView.loadUrl(filmUrl)
+            } else {
+                status.text = "تم إغلاق نافذة الإعلان، لكن لم يتم التقاط رابط الفيلم. اضغط نسخ التشخيص."
             }
         }
     }
