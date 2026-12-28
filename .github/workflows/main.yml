@@ -1,4 +1,4 @@
-name: Build Cima Data Extractor APK v1.9
+name: Build Cima Data Extractor APK v2.0
 
 on:
   workflow_dispatch:
@@ -262,7 +262,7 @@ jobs:
           g = Path("app/build.gradle.kts")
           gradle = g.read_text()
           gradle = gradle.replace("versionCode = 5", "versionCode = 6")
-          gradle = gradle.replace('versionName = "1.5"', 'versionName = "1.9"')
+          gradle = gradle.replace('versionName = "1.5"', 'versionName = "2.0"')
           anchor = '    implementation("androidx.compose.foundation:foundation")'
           if "androidx.media3:media3-exoplayer" not in gradle:
               if anchor not in gradle:
@@ -288,33 +288,121 @@ jobs:
           """)
           
           PY
-      - name: Set version v1.9
+      - name: Set version v2.0
         run: |
           python3 - <<'PY'
           from pathlib import Path
           g = Path('app/build.gradle.kts')
-          s = g.read_text().replace('versionCode = 6', 'versionCode = 9').replace('versionName = "1.6"', 'versionName = "1.9"')
+          s = g.read_text().replace('versionCode = 6', 'versionCode = 10').replace('versionName = "1.6"', 'versionName = "2.0"')
           g.write_text(s)
           p = Path('app/src/main/java/com/cima/extractor/MainActivity.kt')
-          p.write_text(p.read_text().replace('Cima Data Extractor v1.6', 'Cima Data Extractor v1.9'))
+          p.write_text(p.read_text().replace('Cima Data Extractor v1.6', 'Cima Data Extractor v2.0'))
           r = Path('README.md')
-          if r.exists(): r.write_text(r.read_text().replace('v1.6', 'v1.9'))
+          if r.exists(): r.write_text(r.read_text().replace('v1.6', 'v2.0'))
+          PY
+      - name: Apply v2.0 film-to-servers navigation and media scan
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          start = s.index("                                            val lookupItem = pendingMediaLookupItem")
+          end_marker = "                                            } else if (autoExtracting) {"
+          end = s.index(end_marker, start) + len("                                            } else if (autoExtracting) {")
+          replacement = '''                                            val lookupItem = pendingMediaLookupItem
+                                                      if (lookupItem != null) {
+                                                          val pagePath = Uri.parse(url).path ?: ""
+                                                          val isFilmDetailsPage = Regex("^/film/[^/]+/?$").matches(pagePath)
+                                                          if (isFilmDetailsPage) {
+                                                              status = "صفحة الفيلم جاهزة. اضغط «مشاهدة الآن» داخل الصفحة للانتقال إلى السيرفرات؛ سيستمر الفحص تلقائيًا هناك."
+                                                          } else {
+                                                              lateinit var inspectMedia: (Int) -> Unit
+                                                              inspectMedia = { attempt ->
+                                                                  view.evaluateJavascript(MEDIA_DISCOVERY_SCRIPT) { raw ->
+                                                                      try {
+                                                                          val payload = org.json.JSONTokener(raw).nextValue() as? JSONObject ?: JSONObject()
+                                                                          val found = payload.optString("url", "")
+                                                                          if (found.startsWith("https://") || found.startsWith("http://")) {
+                                                                              playerTitle = lookupItem.title
+                                                                              playerUrl = found
+                                                                              pendingMediaLookupItem = null
+                                                                              showResults = false
+                                                                              status = "تم العثور على مصدر فيديو ظاهر في المشغل."
+                                                                          } else if (attempt < 300) {
+                                                                              status = "صفحة السيرفرات مفتوحة. اختر سيرفرًا وانتظر تحميل المشغل؛ جارٍ الفحص ($attempt/300)."
+                                                                              view.postDelayed({ inspectMedia(attempt + 1) }, 1000)
+                                                                          } else {
+                                                                              pendingMediaLookupItem = null
+                                                                              showResults = true
+                                                                              status = "لم يظهر رابط مباشر قابل للقراءة. قد يكون المشغل داخل إطار خارجي أو يستخدم مصدرًا محميًا."
+                                                                          }
+                                                                      } catch (_: Exception) {
+                                                                          if (attempt < 300) {
+                                                                              view.postDelayed({ inspectMedia(attempt + 1) }, 1000)
+                                                                          } else {
+                                                                              pendingMediaLookupItem = null
+                                                                              showResults = true
+                                                                              status = "تعذر قراءة مصادر المشغل بعد انتهاء مدة الفحص."
+                                                                          }
+                                                                      }
+                                                                  }
+                                                              }
+                                                              view.postDelayed({ inspectMedia(1) }, 1000)
+                                                          }
+                                                      } else if (autoExtracting) {'''
+          s = s[:start] + replacement + s[end:]
+          old_script_start = s.index("private val MEDIA_DISCOVERY_SCRIPT =")
+          old_script_end = s.index('.trimIndent()', old_script_start) + len('.trimIndent()')
+          new_script = '''private val MEDIA_DISCOVERY_SCRIPT = """
+          (function() {
+            const found = new Set();
+            const add = (value, mediaElement) => {
+              if (!value) return;
+              try {
+                const u = new URL(value, document.baseURI);
+                if (!/^https?:$/i.test(u.protocol)) return;
+                if (/\\.(mp4|m3u8|mpd|webm|m4v)(?:$|[?#])/i.test(u.href) || mediaElement) found.add(u.href);
+              } catch (_) {}
+            };
+            const scanDoc = doc => {
+              doc.querySelectorAll("video, audio").forEach(el => {
+                add(el.currentSrc || el.src, true);
+                el.querySelectorAll("source[src]").forEach(src => add(src.src || src.getAttribute("src"), true));
+              });
+              doc.querySelectorAll("video source[src], audio source[src], source[src]").forEach(el => add(el.src || el.getAttribute("src"), true));
+              doc.querySelectorAll('meta[property="og:video"], meta[property="og:video:url"], meta[name="twitter:player:stream"]').forEach(el => add(el.content, true));
+              doc.querySelectorAll("a[href]").forEach(el => add(el.href, false));
+            };
+            scanDoc(document);
+            document.querySelectorAll("iframe").forEach(frame => {
+              try { if (frame.contentDocument) scanDoc(frame.contentDocument); } catch (_) {}
+            });
+            try {
+              performance.getEntriesByType("resource").forEach(entry => add(entry.name, false));
+            } catch (_) {}
+            return {url: Array.from(found)[0] || "", pageUrl: location.href};
+          })()
+          """.trimIndent()'''
+          s = s[:old_script_start] + new_script + s[old_script_end:]
+          s = s.replace("Cima Data Extractor v1.9", "Cima Data Extractor v2.0")
+          p.write_text(s)
           PY
       - name: Verify project version and player dependency
         run: |
-          grep 'versionName = "1.9"' app/build.gradle.kts
+          grep 'versionName = "2.0"' app/build.gradle.kts
           grep 'media3-exoplayer' app/build.gradle.kts
       - name: Build debug APK
         run: gradle :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-APK-v1.9
+          name: Cima-Data-Extractor-APK-v2.0
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload v1.9 source
+      - name: Upload v2.0 source
         uses: actions/upload-artifact@v4
         with:
-          name: Cima-Data-Extractor-Source-v1.9
+          name: Cima-Data-Extractor-Source-v2.0
           path: |
             app/src/
             app/build.gradle.kts
