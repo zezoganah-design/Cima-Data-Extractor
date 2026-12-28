@@ -188,17 +188,7 @@ jobs:
               t = t.replace('    implementation("androidx.compose.foundation:foundation")',
                             '    implementation("androidx.compose.foundation:foundation")\\n    implementation("androidx.media3:media3-exoplayer:1.5.1")\\n    implementation("androidx.media3:media3-ui:1.5.1")')
           g.write_text(t)
-          Path("README.md").write_text("""# Cima Data Extractor v1.6
-
-Android app using Kotlin, Jetpack Compose, WebView and AndroidX Media3.
-
-- Extracts public film listing entries from pages using /film/<slug> links.
-- Saves extraction progress locally and exports JSON.
-- Search collected titles and open film pages inside the app.
-- Internal Media3 player for user-provided, directly accessible MP4 and HLS (M3U8) URLs.
-
-Playback requires a direct stream URL the user is authorized to access. The player does not extract or bypass DRM, CAPTCHA, authentication, paywalls, or protected player sources. A film page URL is not itself a video stream URL.
-""")
+          Path("README.md").write_text("# Cima Data Extractor v1.6\\n\\nAndroid app using Kotlin, Jetpack Compose, WebView and AndroidX Media3.\\n\\n- Extracts public film listing entries from pages using /film/<slug> links.\\n- Saves extraction progress locally and exports JSON.\\n- Search collected titles and open film pages inside the app.\\n- Internal Media3 player for user-provided, directly accessible MP4 and HLS (M3U8) URLs.\\n\\nPlayback requires a direct stream URL the user is authorized to access. The player does not extract or bypass DRM, CAPTCHA, authentication, paywalls, or protected player sources. A film page URL is not itself a video stream URL.\\n")
           PY
       - name: Verify project version and player dependency
         run: |
