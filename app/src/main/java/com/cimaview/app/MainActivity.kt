@@ -144,9 +144,12 @@ class MainActivity : Activity() {
                 pendingPopup = popup
                 popup.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                        val scheme = request.url.scheme.orEmpty().lowercase()
-                        if (scheme != "http" && scheme != "https") {
-                            status.text = "تم تجاهل تحويل خارجي من نافذة منبثقة: " + request.url
+                        val target = request.url
+                        val scheme = target.scheme.orEmpty().lowercase()
+                        val host = target.host.orEmpty().lowercase()
+                        if ((scheme != "http" && scheme != "https") ||
+                            (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
+                            status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
                             return true
                         }
                         return false
@@ -191,8 +194,10 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
                 val scheme = target.scheme.orEmpty().lowercase()
-                if (scheme != "http" && scheme != "https") {
-                    status.text = "تم تجاهل تحويل خارجي: " + target
+                val host = target.host.orEmpty().lowercase()
+                if ((scheme != "http" && scheme != "https") ||
+                    (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
+                    status.text = "تم منع الانتقال إلى رابط خارجي: " + target
                     return true
                 }
                 status.text = "انتقال إلى: " + target
