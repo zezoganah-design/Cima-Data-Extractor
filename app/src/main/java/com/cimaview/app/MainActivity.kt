@@ -18,27 +18,12 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.browser.customtabs.CustomTabsIntent
-import java.io.ByteArrayInputStream
-import java.util.Locale
 
 class MainActivity : Activity() {
     private val homeUrl = "https://cimaa4u.live/"
     private lateinit var webView: WebView
     private lateinit var status: TextView
     private lateinit var chromeButton: Button
-
-    private val blockedHosts = listOf(
-        "fyrnox.pro",
-        "doubleclick.net",
-        "googlesyndication.com",
-        "googleadservices.com",
-        "adservice.google.com",
-        "popads.net",
-        "popcash.net",
-        " propellerads.com".trim(),
-        "onclickads.net",
-        "exoclick.com"
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,21 +83,10 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                return isBlocked(uri)
+                return false
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (isBlocked(request.url)) {
-                    return WebResourceResponse(
-                        "text/plain",
-                        "utf-8",
-                        204,
-                        "Blocked",
-                        emptyMap(),
-                        ByteArrayInputStream(ByteArray(0))
-                    )
-                }
                 return super.shouldInterceptRequest(view, request)
             }
 
@@ -155,11 +129,6 @@ class MainActivity : Activity() {
         } else {
             webView.loadUrl(homeUrl)
         }
-    }
-
-    private fun isBlocked(uri: Uri): Boolean {
-        val host = (uri.host ?: return false).lowercase(Locale.ROOT)
-        return blockedHosts.any { host == it || host.endsWith(".$it") }
     }
 
     private fun openInChrome() {
