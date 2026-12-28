@@ -797,10 +797,40 @@ jobs:
           s = s.replace("import android.webkit.CookieManager", """import android.webkit.CookieManager
           import android.webkit.WebChromeClient
           import android.os.Message""", 1)
-          anchor = """                                    settings.javaScriptCanOpenWindowsAutomatically = true
-                                    CookieManager.getInstance().setAcceptCookie(true)"""
-          replacement = """                                    settings.javaScriptCanOpenWindowsAutomatically = true
-                                    settings.setSupportMultipleWindows(true)
+          import re
+          pattern = r'(?m)^(\\s*)settings\\.javaScriptCanOpenWindowsAutomatically = true\\s*\\n\\s*CookieManager\\.getInstance\\(\\)\\.setAcceptCookie\\(true\\)'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Popup WebView insertion anchor not found")
+          indent = match.group(1)
+          replacement = """{INDENT}settings.javaScriptCanOpenWindowsAutomatically = true
+          {INDENT}settings.setSupportMultipleWindows(true)
+          {INDENT}val parentWebView = this
+          {INDENT}webChromeClient = object : WebChromeClient() {{
+          {INDENT}    override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {{
+          {INDENT}        val popup = WebView(ctx)
+          {INDENT}        popup.settings.javaScriptEnabled = true
+          {INDENT}        popup.settings.domStorageEnabled = true
+          {INDENT}        popup.webViewClient = object : WebViewClient() {{
+          {INDENT}            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {{
+          {INDENT}                val target = request.url.toString()
+          {INDENT}                if (request.url.scheme == "http" || request.url.scheme == "https") {{
+          {INDENT}                    parentWebView.post {{ parentWebView.loadUrl(target) }}
+          {INDENT}                }}
+          {INDENT}                return true
+          {INDENT}            }}
+          {INDENT}        }}
+          {INDENT}        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: run {{
+          {INDENT}            popup.destroy()
+          {INDENT}            return false
+          {INDENT}        }}
+          {INDENT}        transport.webView = popup
+          {INDENT}        resultMsg.sendToTarget()
+          {INDENT}        return true
+          {INDENT}    }}
+          {INDENT}}}
+          {INDENT}CookieManager.getInstance().setAcceptCookie(true)""".replace("{INDENT}", indent)
+          s = s[:match.start()] + replacement + s[match.end():]
                                     val parentWebView = this
                                     webChromeClient = object : WebChromeClient() {
                                         override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
