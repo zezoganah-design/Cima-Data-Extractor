@@ -5,14 +5,40 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.browser.customtabs.CustomTabsIntent
+import java.io.ByteArrayInputStream
+import java.util.Locale
 
 class MainActivity : Activity() {
     private val homeUrl = "https://cimaa4u.live/"
-    private var tabOpened = false
+    private lateinit var webView: WebView
+    private lateinit var status: TextView
+    private lateinit var chromeButton: Button
+
+    private val blockedHosts = listOf(
+        "fyrnox.pro",
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "popads.net",
+        "popcash.net",
+        " propellerads.com".trim(),
+        "onclickads.net",
+        "exoclick.com"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,53 +47,149 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 28, 28, 28)
             setBackgroundColor(Color.rgb(9, 9, 9))
         }
-        val title = TextView(this).apply {
-            text = "CimaView"
-            setTextColor(Color.WHITE)
-            textSize = 28f
-            gravity = Gravity.CENTER
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 6, 8, 6)
+            setBackgroundColor(Color.rgb(18, 18, 18))
         }
-        val message = TextView(this).apply {
-            text = "يتم فتح الموقع عبر متصفح Chrome لضمان توافق الاتصال وتشغيل الصفحات."
+        val backButton = Button(this).apply {
+            text = "رجوع"
+            setOnClickListener { if (this@MainActivity::webView.isInitialized && webView.canGoBack()) webView.goBack() }
+        }
+        val homeButton = Button(this).apply {
+            text = "الرئيسية"
+            setOnClickListener { webView.loadUrl(homeUrl) }
+        }
+        chromeButton = Button(this).apply {
+            text = "Chrome"
+            setOnClickListener { openInChrome() }
+        }
+        toolbar.addView(backButton)
+        toolbar.addView(homeButton)
+        toolbar.addView(chromeButton)
+
+        status = TextView(this).apply {
+            text = "CimaView — يتم تجهيز المتصفح الداخلي"
             setTextColor(Color.LTGRAY)
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 24)
+            textSize = 12f
+            setPadding(12, 6, 12, 6)
+            setBackgroundColor(Color.rgb(12, 12, 12))
         }
-        val openButton = Button(this).apply {
-            text = "فتح الموقع"
-            setOnClickListener { openWebsite() }
+
+        webView = WebView(this)
+        webView.setBackgroundColor(Color.BLACK)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadsImagesAutomatically = true
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mediaPlaybackRequiresUserGesture = true
+            userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
         }
-        root.addView(title)
-        root.addView(message)
-        root.addView(openButton)
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                return isBlocked(uri)
+            }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (isBlocked(request.url)) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        204,
+                        "Blocked",
+                        emptyMap(),
+                        ByteArrayInputStream(ByteArray(0))
+                    )
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                status.text = "CimaView — جارٍ تحميل الصفحة"
+                chromeButton.visibility = View.GONE
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                status.text = "CimaView — تم تحميل الصفحة"
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    status.text = "تعذر تحميل الموقع داخل المتصفح الداخلي. يمكنك فتحه عبر Chrome."
+                    chromeButton.visibility = View.VISIBLE
+                }
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
+                handler.cancel()
+                status.text = "تعذر التحقق من أمان اتصال الموقع."
+                chromeButton.visibility = View.VISIBLE
+            }
+        }
+
+        root.addView(toolbar)
+        root.addView(status)
+        root.addView(webView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
         setContentView(root)
 
-        if (savedInstanceState == null) openWebsite()
-        else tabOpened = savedInstanceState.getBoolean("tab_opened", false)
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState)
+        } else {
+            webView.loadUrl(homeUrl)
+        }
     }
 
-    private fun openWebsite() {
+    private fun isBlocked(uri: Uri): Boolean {
+        val host = (uri.host ?: return false).lowercase(Locale.ROOT)
+        return blockedHosts.any { host == it || host.endsWith(".$it") }
+    }
+
+    private fun openInChrome() {
         try {
-            val customTabs = CustomTabsIntent.Builder()
+            CustomTabsIntent.Builder()
                 .setShowTitle(true)
                 .setToolbarColor(Color.rgb(16, 16, 16))
                 .build()
-            tabOpened = true
-            customTabs.launchUrl(this, Uri.parse(homeUrl))
+                .launchUrl(this, Uri.parse(webView.url ?: homeUrl))
         } catch (_: Exception) {
-            tabOpened = false
-            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(homeUrl))
-            startActivity(intent)
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(webView.url ?: homeUrl)))
         }
     }
 
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        if (this::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("tab_opened", tabOpened)
+        if (this::webView.isInitialized) webView.saveState(outState)
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        if (this::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
     }
 }
