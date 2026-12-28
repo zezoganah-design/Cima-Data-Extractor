@@ -22,6 +22,18 @@ jobs:
           gradle-version: 8.9
       - name: Extract v1.3 project
         run: unzip -o Cima-Data-Extractor-Android-v1.3.zip -d .
+      - name: Fix Kotlin imports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace(
+              "import androidx.compose.ui.platform.LocalContext\\\\nimport androidx.compose.ui.platform.LocalLayoutDirection\\\\nimport androidx.compose.ui.unit.LayoutDirection",
+              "import androidx.compose.ui.platform.LocalContext\\nimport androidx.compose.ui.platform.LocalLayoutDirection\\nimport androidx.compose.ui.unit.LayoutDirection"
+          )
+          p.write_text(s, encoding="utf-8")
+          PY
       - name: Build APK
         run: gradle :app:assembleDebug
       - name: Upload APK
