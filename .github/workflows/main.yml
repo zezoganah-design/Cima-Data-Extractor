@@ -792,85 +792,47 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
           s = p.read_text()
-          s = s.replace("import android.webkit.CookieManager", """import android.webkit.CookieManager
-          import android.webkit.WebChromeClient
-          import android.os.Message""", 1)
-          import re
+          s = s.replace("import android.webkit.CookieManager", "import android.webkit.CookieManager\nimport android.webkit.WebChromeClient\nimport android.os.Message", 1)
           pattern = r'(?m)^(\s*)settings\.javaScriptCanOpenWindowsAutomatically = true\s*\n\s*CookieManager\.getInstance\(\)\.setAcceptCookie\(true\)'
-          match = re.search(pattern, s)
-          if not match:
+          m = re.search(pattern, s)
+          if not m:
               raise SystemExit("Popup WebView insertion anchor not found")
-          indent = match.group(1)
-          replacement = """{INDENT}settings.javaScriptCanOpenWindowsAutomatically = true
-          {INDENT}settings.setSupportMultipleWindows(true)
-          {INDENT}val parentWebView = this
-          {INDENT}webChromeClient = object : WebChromeClient() {{
-          {INDENT}    override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {{
-          {INDENT}        val popup = WebView(ctx)
-          {INDENT}        popup.settings.javaScriptEnabled = true
-          {INDENT}        popup.settings.domStorageEnabled = true
-          {INDENT}        popup.webViewClient = object : WebViewClient() {{
-          {INDENT}            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {{
-          {INDENT}                val target = request.url.toString()
-          {INDENT}                if (request.url.scheme == "http" || request.url.scheme == "https") {{
-          {INDENT}                    parentWebView.post {{ parentWebView.loadUrl(target) }}
-          {INDENT}                }}
-          {INDENT}                return true
-          {INDENT}            }}
-          {INDENT}        }}
-          {INDENT}        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: run {{
-          {INDENT}            popup.destroy()
-          {INDENT}            return false
-          {INDENT}        }}
-          {INDENT}        transport.webView = popup
-          {INDENT}        resultMsg.sendToTarget()
-          {INDENT}        return true
-          {INDENT}    }}
-          {INDENT}}}
-          {INDENT}CookieManager.getInstance().setAcceptCookie(true)""".replace("{INDENT}", indent)
-          s = s[:match.start()] + replacement + s[match.end():]
-                                    val parentWebView = this
-                                    webChromeClient = object : WebChromeClient() {
-                                        override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
-                                            val popup = WebView(ctx)
-                                            popup.settings.javaScriptEnabled = true
-                                            popup.settings.domStorageEnabled = true
-                                            popup.webViewClient = object : WebViewClient() {
-                                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                                    val target = request.url.toString()
-                                                    if (request.url.scheme == "http" || request.url.scheme == "https") {
-                                                        parentWebView.post { parentWebView.loadUrl(target) }
-                                                    }
-                                                    return true
-                                                }
-                                            }
-                                            val transport = resultMsg?.obj as? WebView.WebViewTransport ?: run {
-                                                popup.destroy()
-                                                return false
-                                            }
-                                            transport.webView = popup
-                                            resultMsg.sendToTarget()
-                                            return true
-                                        }
-                                    }
-                                    CookieManager.getInstance().setAcceptCookie(true)"""
-          if anchor not in s:
-              raise SystemExit("Popup WebView insertion anchor not found")
-          s = s.replace(anchor, replacement, 1)
+          indent = m.group(1)
+          lines = [
+              "settings.javaScriptCanOpenWindowsAutomatically = true",
+              "settings.setSupportMultipleWindows(true)",
+              "val parentWebView = this",
+              "webChromeClient = object : WebChromeClient() {",
+              "    override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {",
+              "        val popup = WebView(ctx)",
+              "        popup.settings.javaScriptEnabled = true",
+              "        popup.settings.domStorageEnabled = true",
+              "        popup.webViewClient = object : WebViewClient() {",
+              "            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {",
+              "                val target = request.url.toString()",
+              "                if (request.url.scheme == \"http\" || request.url.scheme == \"https\") parentWebView.post { parentWebView.loadUrl(target) }",
+              "                return true",
+              "            }",
+              "        }",
+              "        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: run { popup.destroy(); return false }",
+              "        transport.webView = popup",
+              "        resultMsg.sendToTarget()",
+              "        return true",
+              "    }",
+              "}",
+              "CookieManager.getInstance().setAcceptCookie(true)"
+          ]
+          replacement = "\\n".join(indent + line for line in lines)
+          s = s[:m.start()] + replacement + s[m.end():]
           s = s.replace("Cima Data Extractor v2.7", "Cima Data Extractor v2.8")
           p.write_text(s)
           g = Path("app/build.gradle.kts")
-          gs = g.read_text().replace('versionCode = 17', 'versionCode = 18').replace('versionName = "2.8"', 'versionName = "2.8"')
+          gs = g.read_text().replace("versionCode = 17", "versionCode = 18")
           g.write_text(gs)
-          Path("README.md").write_text("""# Cima Data Extractor v2.8
-
-          Adds handling for JavaScript-created popup windows by routing ordinary HTTP/HTTPS
-          popup navigations back into the main WebView. Keeps TLS certificate validation enabled.
-          Main-frame network diagnostics and public direct-media discovery remain available.
-          This does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.
-          """)
+          Path("README.md").write_text("# Cima Data Extractor v2.8\\n\\nHandles JavaScript-created popup windows by routing ordinary HTTP/HTTPS navigations into the main WebView. Keeps TLS validation enabled and retains main-frame network diagnostics. Does not bypass DRM, authentication, CAPTCHA, paywalls, or protected sources.\\n")
           PY
       - name: Verify project version and popup handling v2.8
         run: |
