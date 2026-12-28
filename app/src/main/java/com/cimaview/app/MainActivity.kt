@@ -167,7 +167,7 @@ class MainActivity : Activity() {
                         if ((scheme != "http" && scheme != "https") ||
                             (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                             status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
-                            continueToCapturedFilm()
+                            if (isPlaybackPage(v.url.orEmpty())) replayLastUserAction(v) else continueToCapturedFilm()
                             return true
                         }
                         return false
@@ -220,7 +220,7 @@ class MainActivity : Activity() {
                 if ((scheme != "http" && scheme != "https") ||
                     (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
                     status.text = "تم منع الانتقال إلى رابط خارجي: " + target
-                    continueToCapturedFilm()
+                    if (isPlaybackPage(view.url.orEmpty())) replayLastUserAction(view) else continueToCapturedFilm()
                     return true
                 }
                 status.text = "انتقال إلى: " + target
@@ -339,8 +339,10 @@ class MainActivity : Activity() {
                 var chosen = node.closest ? (node.closest("a,button,[role=button],[onclick]") || node) : node;
                 try { if (window.CimaBridge) window.CimaBridge.report("[WEBVIEW] "+e.type+" page="+location.href+" tag="+(chosen.tagName||"")+" id="+(chosen.id||"")+" class="+(typeof chosen.className==="string"?chosen.className:"")+" href="+(anchor ? anchor.href : (chosen.href||""))+" filmCandidate="+filmUrl+" trusted="+e.isTrusted); } catch (ignored) {}
                 var clickable = node.closest ? node.closest("a,button,input,select,textarea,[role=button],[onclick],[tabindex]") : null;
-                var action = clickable || node;
-                if (action && action.isConnected) { window.__cimaLastAction = action; window.__cimaLastActionAt = Date.now(); }
+                if (clickable && clickable.isConnected) {
+                  window.__cimaLastAction = clickable;
+                  window.__cimaLastActionAt = Date.now();
+                }
               }
 
               document.addEventListener("pointerdown", rememberAction, true);
@@ -376,11 +378,21 @@ class MainActivity : Activity() {
         """.trimIndent()
         target.evaluateJavascript(script, null)
     }
-    private fun replayLastUserAction() {
+    private fun isPlaybackPage(rawUrl: String): Boolean {
+        return try {
+            val uri = Uri.parse(rawUrl)
+            uri.host.equals("cimaa4u.live", ignoreCase = true) &&
+                (uri.path.orEmpty().startsWith("/watch/") || uri.path.orEmpty().startsWith("/episode/"))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun replayLastUserAction(target: WebView? = null) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastAutomaticReplayAt < 1800) return
         lastAutomaticReplayAt = now
-        val active = if (this::webView.isInitialized) webView else mainWebView
+        val active = target ?: if (this::webView.isInitialized) webView else mainWebView
         active.evaluateJavascript(
             "(function(){return window.__cimaReplayLastAction ? window.__cimaReplayLastAction() : false;})()"
         ) { result ->
