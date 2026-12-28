@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Download v1.5 source artifact
+      - name: Download v1.4 base source
         uses: dawidd6/action-download-artifact@v6
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -20,19 +20,101 @@ jobs:
           name: Cima-Data-Extractor-Source-v1.4
           path: ./source-artifact
           repo: ${{ github.repository }}
-      - name: Place v1.5 project files
+      - name: Place base project files
         run: cp -a source-artifact/. .
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
+      - name: Apply v1.5 updates
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/cima/extractor/MainActivity.kt")
+          s = p.read_text()
+          def replace(old, new):
+              global s
+              if old not in s:
+                  raise SystemExit("Patch anchor not found: " + old[:90].replace("\\n", " "))
+              s = s.replace(old, new, 1)
+          replace('''    var pagesScanned by remember { mutableIntStateOf(0) }
+              val visitedPages = remember { mutableSetOf<String>() }
+              val collected = remember { linkedMapOf<String, MediaItem>() }''', '''    var pagesScanned by remember { mutableIntStateOf(0) }
+              var maxPagesText by remember { mutableStateOf("500") }
+              var nextPageUrl by remember { mutableStateOf("") }
+              val prefs = remember { context.getSharedPreferences("cima_extractor_v15", android.content.Context.MODE_PRIVATE) }
+              val visitedPages = remember { mutableSetOf<String>() }
+              val collected = remember {
+                  linkedMapOf<String, MediaItem>().apply {
+                      try {
+                          val saved = JSONArray(prefs.getString("items", "[]"))
+                          for (i in 0 until saved.length()) {
+                              val o = saved.getJSONObject(i)
+                              val item = MediaItem(o.optString("title"), o.optString("url"), o.optString("image"), o.optString("description"))
+                              if (item.url.isNotBlank()) put(item.url, item)
+                          }
+                      } catch (_: Exception) { }
+                  }
+              }
+              LaunchedEffect(Unit) {
+                  pagesScanned = prefs.getInt("pages", 0)
+                  nextPageUrl = prefs.getString("next", "") ?: ""
+                  val savedVisited = prefs.getString("visited", "[]") ?: "[]"
+                  try { val a = JSONArray(savedVisited); for (i in 0 until a.length()) visitedPages.add(a.getString(i)) } catch (_: Exception) { }
+                  itemsFound = collected.values.toList()
+                  if (itemsFound.isNotEmpty()) status = "تم استعادة ${itemsFound.size} فيلمًا محفوظًا. يمكنك استكمال الاستخراج."
+              }
+              LaunchedEffect(itemsFound, pagesScanned, nextPageUrl) {
+                  val arr = JSONArray(); itemsFound.forEach { arr.put(it.json()) }
+                  val visited = JSONArray(); visitedPages.forEach { visited.put(it) }
+                  prefs.edit().putString("items", arr.toString()).putInt("pages", pagesScanned)
+                      .putString("visited", visited.toString()).putString("next", nextPageUrl).apply()
+              }''')
+          replace('''                        if (nextUrl != null && pagesScanned < MAX_PAGES) {''', '''                        nextPageUrl = nextUrl ?: ""
+                              if (nextUrl != null && pagesScanned < (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500)) {''')
+          replace('''                            status = if (pagesScanned >= MAX_PAGES)
+                                  "توقف الاستخراج عند الحد الآمن: $MAX_PAGES صفحة. تم جمع ${itemsFound.size} فيلمًا."''', '''                            status = if (pagesScanned >= (maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500))
+                                  "توقف الاستخراج عند الحد المحدد: ${maxPagesText.toIntOrNull()?.coerceIn(1, 500) ?: 500} صفحة. تم جمع ${itemsFound.size} فيلمًا."''')
+          replace('''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.4") }) })''', '''Scaffold(topBar = { TopAppBar(title = { Text("Cima Data Extractor v1.5") }) })''')
+          replace('''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Button(onClick = {''', '''                    OutlinedTextField(
+                              value = maxPagesText, onValueChange = { maxPagesText = it.filter(Char::isDigit).take(3) },
+                              label = { Text("عدد الصفحات (1 إلى 500)") }, singleLine = true,
+                              modifier = Modifier.fillMaxWidth()
+                          )
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Button(onClick = {''')
+          replace('''                                pagesScanned = 0
+                                      itemsFound = emptyList()''', '''                                pagesScanned = 0
+                                      nextPageUrl = ""
+                                      itemsFound = emptyList()''')
+          replace('''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              OutlinedButton(onClick = {
+                                          autoExtracting = false''', '''                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              OutlinedButton(onClick = {
+                                  val wv = webView
+                                  if (wv == null || nextPageUrl.isBlank()) status = "لا توجد صفحة محفوظة للاستكمال. ابدأ استخراجًا جديدًا."
+                                  else {
+                                      autoExtracting = true; showResults = true
+                                      status = "استكمال الاستخراج من الصفحة المحفوظة..."
+                                      wv.loadUrl(nextPageUrl)
+                                  }
+                              }, enabled = !autoExtracting && nextPageUrl.isNotBlank(), modifier = Modifier.weight(1f)) { Text("استكمال الاستخراج") }
+                              OutlinedButton(onClick = {
+                                  prefs.edit().clear().apply(); collected.clear(); visitedPages.clear()
+                                  itemsFound = emptyList(); pagesScanned = 0; nextPageUrl = ""
+                                  status = "تم مسح سجل الاستخراج المحفوظ."
+                              }, modifier = Modifier.weight(1f)) { Text("مسح المحفوظات") }
+                          }
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              OutlinedButton(onClick = {
+                                          autoExtracting = false''')
+          replace('''saveLauncher.launch("cima-data-v1.4.json")''', '''saveLauncher.launch("cima-data-v1.5.json")''')
+          s = s.replace("\\nprivate const val MAX_PAGES = 50\\n", "\\n")
+          p.write_text(s)
+          g = Path("app/build.gradle.kts")
+          t = g.read_text().replace("versionCode = 4", "versionCode = 5").replace('versionName = "1.4"', 'versionName = "1.5"')
+          g.write_text(t)
+          PY
       - name: Verify project version
-        run: grep -R 'versionName = "1.5"' app/build.gradle.kts
+        run: grep 'versionName = "1.5"' app/build.gradle.kts
       - name: Build debug APK
         run: gradle :app:assembleDebug
       - name: Upload APK
