@@ -25,6 +25,7 @@ class CatalogBrowserActivity : Activity() {
     private val collected = JSONArray()
     private val collectedUrls = mutableSetOf<String>()
     private var nextPageUrl: String? = null
+    private var selectedFilter: String = "all"
 
     private fun allowed(url: android.net.Uri): Boolean {
         val host = url.host.orEmpty().lowercase()
@@ -73,8 +74,9 @@ class CatalogBrowserActivity : Activity() {
         browser.settings.mediaPlaybackRequiresUserGesture = true
         browser.addJavascriptInterface(object {
             @JavascriptInterface
-            fun loadMore() {
+            fun loadMore(filter: String) {
                 runOnUiThread {
+                    selectedFilter = if (filter == "movie" || filter == "series") filter else "all"
                     val target = nextPageUrl
                     if (target.isNullOrBlank()) {
                         status.text = "لا توجد صفحات إضافية متاحة"
@@ -188,6 +190,7 @@ class CatalogBrowserActivity : Activity() {
             val url = escape(item.optString("url"))
             val image = escape(item.optString("image"))
             val kind = escape(item.optString("kind"))
+            val visible = selectedFilter == "all" || selectedFilter == kind
             val poster = if (image.isNotBlank()) {
                 "background-image:linear-gradient(0deg,#050912dd,transparent 65%),url('$image');"
             } else {
@@ -215,7 +218,7 @@ class CatalogBrowserActivity : Activity() {
               .more{display:inline-block;text-decoration:none;border:1px solid #16dbc6;border-radius:22px;padding:10px 18px;color:#16dbc6}
             </style></head><body>
             <h2>اكتشف مكتبة الأفلام والمسلسلات</h2>
-            <div class="filters"><button class="active" data-filter="all">الكل</button><button data-filter="movie">أفلام</button><button data-filter="series">مسلسلات</button></div>
+            <div class="filters"><button class="${if (selectedFilter == "all") "active" else ""}" data-filter="all">الكل</button><button class="${if (selectedFilter == "movie") "active" else ""}" data-filter="movie">أفلام</button><button class="${if (selectedFilter == "series") "active" else ""}" data-filter="series">مسلسلات</button></div>
             <div class="grid" id="cards">$cards</div>
             <div style="text-align:center;padding:18px">
               <button class='more' id='loadMore' ${if (nextPageUrl.isNullOrBlank()) "disabled style='opacity:.45'" else ""}>تحميل المزيد</button>
@@ -229,7 +232,7 @@ class CatalogBrowserActivity : Activity() {
                 const b=document.getElementById('loadMore');
                 if(b.disabled)return;
                 b.disabled=true;b.textContent='جارٍ التحميل...';
-                if(window.CimaBridge) CimaBridge.loadMore();
+                if(window.CimaBridge) CimaBridge.loadMore(document.querySelector('[data-filter].active')?.dataset.filter || 'all');
                 else {b.disabled=false;b.textContent='تعذر التحميل؛ أعد المحاولة';}
               });
             </script></body></html>
