@@ -333,38 +333,40 @@ class MainActivity : Activity() {
             }
         }
 
-        root.addView(toolbar)
-        root.addView(status)
         webContainer.addView(mainWebView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
+        val developerLabel = TextView(this).apply {
+            text = "تطوير ZezoGana"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(14, 7, 14, 7)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(175, 12, 12, 12))
+                cornerRadius = 24f
+            }
+            isClickable = false
+            isFocusable = false
+        }
+        webContainer.addView(developerLabel, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = 12 })
         root.addView(webContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        val bottomBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(8, 6, 8, 6)
-            setBackgroundColor(Color.rgb(17, 17, 17))
-        }
-        fun addNavButton(label: String, action: () -> Unit) {
-            val button = Button(this).apply {
-                text = label
-                isAllCaps = false
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(42, 42, 42))
-                setOnClickListener { action() }
-            }
-            bottomBar.addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(4, 0, 4, 0)
-            })
-        }
-        addNavButton("رجوع") { navigateBack() }
-        addNavButton("الرئيسية") { webView.loadUrl(homeUrl) }
-        addNavButton("تحديث") { webView.reload() }
-        root.addView(bottomBar)
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        )
         setContentView(root)
 
         if (savedInstanceState != null) {
