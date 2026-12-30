@@ -106,10 +106,15 @@ class CatalogBrowserActivity : Activity() {
                     path.contains("/series/") || path.contains("/episode/") || path.contains("/show/")
                 if (isWorkPage) {
                     detailPageMode = true
+                    // Continue the established film-details -> Watch -> server -> play
+                    // flow in CimaView's dedicated WebView, never in an external browser.
                     runCatching {
-                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url))
+                        startActivity(
+                            android.content.Intent(this@CatalogBrowserActivity, MainActivity::class.java)
+                                .putExtra("start_url", request.url.toString())
+                        )
                     }.onFailure {
-                        status.text = "تعذر فتح صفحة العمل في المتصفح الخارجي"
+                        status.text = "تعذر فتح صفحة العمل داخل CimaView"
                     }
                     return true
                 }
@@ -150,7 +155,10 @@ class CatalogBrowserActivity : Activity() {
             )
             if (isWorkPage) {
                 runCatching {
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, target))
+                    startActivity(
+                        android.content.Intent(this, MainActivity::class.java)
+                            .putExtra("start_url", target.toString())
+                    )
                 }
                 finish()
                 return
