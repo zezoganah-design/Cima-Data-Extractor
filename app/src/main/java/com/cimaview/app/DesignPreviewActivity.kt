@@ -200,8 +200,99 @@ class DesignPreviewActivity : Activity() {
                 })
             }
         }
-        content.addView(button("تحميل الصفحة التالية", { openCatalogSection(kind) }, true))
+        content.addView(button("تحميل الصفحة التالية", { loadNextCatalogPage(kind) }, true))
         content.addView(button("فتح الكتالوج الكامل", { openCatalogSection("all") }))
+    }
+
+    private fun loadNextCatalogPage(kind: String) {
+        val nextUrl = cataloguePrefs.getString("next_page_url", null)
+        if (nextUrl.isNullOrBlank()) {
+            content.addView(text("لا توجد صفحة تالية محفوظة حالياً. حدّث المكتبة أولاً.", 12f, muted))
+            return
+        }
+        val uri = runCatching { android.net.Uri.parse(nextUrl) }.getOrNull()
+        val host = uri?.host.orEmpty().lowercase()
+        if (uri == null || uri.scheme != "https" ||
+            host !in setOf("cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam")) {
+            content.addView(text("تعذر تحميل الصفحة التالية: رابط غير مسموح.", 12f, muted))
+            return
+        }
+        content.addView(text("جارٍ تحميل أعمال إضافية داخل التطبيق...", 12f, muted))
+        val fetcher = WebView(this)
+        addContentView(fetcher, android.widget.FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START))
+        fetcher.settings.javaScriptEnabled = true
+        fetcher.settings.domStorageEnabled = true
+        fetcher.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                val script = """
+                    (function() {
+                      const found=[], seen=new Set();
+                      document.querySelectorAll('.show-card,a.show-card,a[href*="/film/"],a[href*="/movie/"],a[href*="/series/"],a[href*="/episode/"],a[href*="/show/"]').forEach(node=>{
+                        try {
+                          const a=node.matches('a[href]')?node:(node.querySelector('a[href]')||node.closest('a[href]'));
+                          const raw=(a&&a.href)||node.getAttribute('data-href')||node.getAttribute('data-url')||'';
+                          if(!raw)return;
+                          const u=new URL(raw,location.href);
+                          if(!['cimaa4u.live','www.cimaa4u.live','cimaa-4u.cam','www.cimaa-4u.cam'].includes(u.hostname.toLowerCase()))return;
+                          const p=u.pathname.toLowerCase();
+                          const movie=p.includes('/film/')||p.includes('/movie/');
+                          const series=p.includes('/series/')||p.includes('/episode/')||p.includes('/show/');
+                          if((!movie&&!series)||seen.has(u.href))return;
+                          const img=node.querySelector('img')||(a&&a.querySelector('img'));
+                          const titleNode=node.querySelector('h2,h3,.title,[class*="title"]')||(a&&a.querySelector('h2,h3,.title,[class*="title"]'));
+                          let title=(titleNode&&titleNode.textContent)||(img&&img.alt)||(a&&a.getAttribute('title'))||node.textContent||'';
+                          title=title.replace(/\\s+/g,' ').trim();
+                          if(title.length<2)return;
+                          let image=img?(img.currentSrc||img.src||img.getAttribute('data-src')||img.getAttribute('data-original')||img.getAttribute('data-lazy-src')||''):'';
+                          if(image)image=new URL(image,location.href).href;
+                          seen.add(u.href);found.push({title:title,url:u.href,image:image,kind:movie?'movie':'series'});
+                        } catch(e) {}
+                      });
+                      const n=document.querySelector('a[rel="next"],.pagination a.next,a.next.page-numbers,a[aria-label*="التالي"],a[aria-label*="Next"]');
+                      return JSON.stringify({items:found,next:n?new URL(n.href,location.href).href:''});
+                    })();
+                """.trimIndent()
+                view.evaluateJavascript(script) { raw ->
+                    runCatching {
+                        val json = JSONTokener(raw ?: "null").nextValue() as? String ?: ""
+                        val result = JSONObject(json)
+                        val merged = JSONArray(cataloguePrefs.getString("items", "[]") ?: "[]")
+                        val known = mutableSetOf<String>()
+                        for (i in 0 until merged.length()) known.add(merged.optJSONObject(i)?.optString("url").orEmpty())
+                        val fresh = result.optJSONArray("items") ?: JSONArray()
+                        var added = 0
+                        for (i in 0 until fresh.length()) {
+                            val item = fresh.optJSONObject(i) ?: continue
+                            val itemUrl = item.optString("url")
+                            if (itemUrl.isNotBlank() && known.add(itemUrl)) {
+                                merged.put(item)
+                                added++
+                            }
+                        }
+                        val next = result.optString("next")
+                        val nextUri = runCatching { android.net.Uri.parse(next) }.getOrNull()
+                        val nextHost = nextUri?.host.orEmpty().lowercase()
+                        val safeNext = nextUri != null && nextUri.scheme == "https" &&
+                            nextHost in setOf("cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam")
+                        cataloguePrefs.edit().putString("items", merged.toString())
+                            .putString("next_page_url", if (safeNext) next else "").apply()
+                        runOnUiThread {
+                            fetcher.stopLoading()
+                            fetcher.destroy()
+                            showScreen(current)
+                            content.addView(text(if (added > 0) "تمت إضافة $added عمل جديد داخل التطبيق." else "لم يتم العثور على أعمال جديدة في الصفحة التالية.", 12f, muted))
+                        }
+                    }.onFailure {
+                        runOnUiThread {
+                            fetcher.stopLoading()
+                            fetcher.destroy()
+                            content.addView(text("تعذر قراءة الصفحة التالية. حاول مرة أخرى.", 12f, muted))
+                        }
+                    }
+                }
+            }
+        }
+        fetcher.loadUrl(nextUrl)
     }
 
     private fun openCatalogSection(kind: String) {
@@ -288,7 +379,7 @@ class DesignPreviewActivity : Activity() {
                             } else if (syncItems.isNotEmpty()) {
                                 val all = JSONArray()
                                 syncItems.values.forEach { all.put(it) }
-                                cataloguePrefs.edit().putString("items", all.toString()).apply()
+                                cataloguePrefs.edit().putString("items", all.toString()).putString("next_page_url", if (safeNext) next else "").apply()
                                 runOnUiThread { showScreen(current) }
                             }
                         }
