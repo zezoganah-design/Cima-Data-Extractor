@@ -67,45 +67,46 @@ class MainActivity : Activity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 6, 8, 6)
-            setBackgroundColor(Color.rgb(18, 18, 18))
+            setPadding(18, 10, 18, 10)
+            setBackgroundColor(Color.rgb(17, 17, 17))
         }
-        val backButton = Button(this).apply {
-            text = "رجوع"
-            setOnClickListener { navigateBack() }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        val homeButton = Button(this).apply {
-            text = "الرئيسية"
-            setOnClickListener { webView.loadUrl(homeUrl) }
+        val brandTitle = TextView(this).apply {
+            text = "CimaView"
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            setTypeface(null, android.graphics.Typeface.BOLD)
         }
+        val brandSubtitle = TextView(this).apply {
+            text = "عالمك للمشاهدة"
+            setTextColor(Color.LTGRAY)
+            textSize = 10f
+        }
+        brand.addView(brandTitle)
+        brand.addView(brandSubtitle)
+        toolbar.addView(brand, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         chromeButton = Button(this).apply {
-            text = "Chrome"
+            text = "فتح خارجي"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(180, 20, 30))
+            visibility = View.GONE
             setOnClickListener { openInChrome() }
         }
-        toolbar.addView(backButton)
-        toolbar.addView(homeButton)
         toolbar.addView(chromeButton)
-        val copyStatusButton = Button(this).apply {
-            text = "نسخ التشخيص"
-            setOnClickListener {
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val details = diagnosticLog.toString() + "\nSTATUS: " + status.text + "\nMAIN_URL: " + mainWebView.url + "\nPOPUP_URL: " + (pendingPopup?.url ?: "none")
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CimaView diagnostic", details))
-                text = "تم النسخ"
-            }
-        }
-        toolbar.addView(copyStatusButton)
-
-        status = TextView(this).apply {
-            text = "CimaView — يتم تجهيز المتصفح الداخلي"
+        val status = TextView(this).apply {
+            text = "جارٍ تجهيز المشاهدة..."
             setTextColor(Color.LTGRAY)
-            textSize = 12f
-            setPadding(12, 10, 12, 10)
-            minHeight = 64
-            maxLines = 4
-            setTextIsSelectable(true)
+            textSize = 11f
+            setPadding(14, 7, 14, 7)
+            maxLines = 2
             setBackgroundColor(Color.rgb(12, 12, 12))
         }
+
+        this.status = status
 
         mainWebView = WebView(this)
         mainWebView.addJavascriptInterface(diagnosticBridge, "CimaBridge")
@@ -341,6 +342,29 @@ class MainActivity : Activity() {
         root.addView(webContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(8, 6, 8, 6)
+            setBackgroundColor(Color.rgb(17, 17, 17))
+        }
+        fun addNavButton(label: String, action: () -> Unit) {
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(42, 42, 42))
+                setOnClickListener { action() }
+            }
+            bottomBar.addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(4, 0, 4, 0)
+            })
+        }
+        addNavButton("رجوع") { navigateBack() }
+        addNavButton("الرئيسية") { webView.loadUrl(homeUrl) }
+        addNavButton("تحديث") { webView.reload() }
+        root.addView(bottomBar)
         setContentView(root)
 
         if (savedInstanceState != null) {
