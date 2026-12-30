@@ -37,6 +37,7 @@ class CatalogBrowserActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedFilter = intent.getStringExtra("catalog_filter")?.takeIf { it == "movie" || it == "series" } ?: "all"
         window.statusBarColor = Color.rgb(9, 13, 24)
         window.navigationBarColor = Color.rgb(9, 13, 24)
 
@@ -101,8 +102,18 @@ class CatalogBrowserActivity : Activity() {
                     return true
                 }
                 val path = request.url.path.orEmpty().lowercase()
-                detailPageMode = path.contains("/film/") || path.contains("/series/") ||
-                    path.contains("/episode/") || path.contains("/show/")
+                val isWorkPage = path.contains("/film/") || path.contains("/movie/") ||
+                    path.contains("/series/") || path.contains("/episode/") || path.contains("/show/")
+                if (isWorkPage) {
+                    detailPageMode = true
+                    runCatching {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url))
+                    }.onFailure {
+                        status.text = "تعذر فتح صفحة العمل في المتصفح الخارجي"
+                    }
+                    return true
+                }
+                detailPageMode = false
                 return false
             }
 
@@ -131,12 +142,19 @@ class CatalogBrowserActivity : Activity() {
         } else {
             val requestedUrl = intent.getStringExtra("start_url")
             val target = requestedUrl?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
-            detailPageMode = target != null && allowed(target) && (
-                target.path.orEmpty().lowercase().contains("/film/") ||
-                target.path.orEmpty().lowercase().contains("/series/") ||
-                target.path.orEmpty().lowercase().contains("/episode/") ||
-                target.path.orEmpty().lowercase().contains("/show/")
+            val targetPath = target?.path.orEmpty().lowercase()
+            val isWorkPage = target != null && allowed(target) && (
+                targetPath.contains("/film/") || targetPath.contains("/movie/") ||
+                targetPath.contains("/series/") || targetPath.contains("/episode/") ||
+                targetPath.contains("/show/")
             )
+            if (isWorkPage) {
+                runCatching {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, target))
+                }
+                finish()
+                return
+            }
             browser.loadUrl(if (target != null && allowed(target)) target.toString() else homeUrl)
         }
     }
