@@ -133,7 +133,8 @@ class DesignPreviewActivity : Activity() {
     }
 
     private fun openCatalog(itemUrl: String? = null) {
-        val intent = android.content.Intent(this, CatalogBrowserActivity::class.java)
+        // Open the selected work in CimaView's in-app WebView/player, not Chrome.
+        val intent = android.content.Intent(this, MainActivity::class.java)
         if (!itemUrl.isNullOrBlank()) intent.putExtra("start_url", itemUrl)
         startActivity(intent)
     }
