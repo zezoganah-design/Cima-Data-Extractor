@@ -2,7 +2,6 @@ package com.cimaview.app
 
 import android.app.Activity
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.webkit.WebResourceRequest
@@ -11,20 +10,21 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONTokener
 
 /**
- * A simple, user-driven browser for the site's public catalogue.
- * It deliberately does not replay clicks, suppress ads, extract media URLs,
- * or open third-party destinations.
+ * Loads the public catalogue and presents only visible title/poster metadata
+ * in a CimaView-style grid. Playback URLs and hidden page data are not collected.
  */
 class CatalogBrowserActivity : Activity() {
     private val homeUrl = "https://cimaa4u.live/"
     private lateinit var browser: WebView
     private lateinit var status: TextView
 
-    private fun allowed(uri: Uri): Boolean {
-        val host = uri.host.orEmpty().lowercase()
-        return (uri.scheme == "https" || uri.scheme == "http") &&
+    private fun allowed(url: android.net.Uri): Boolean {
+        val host = url.host.orEmpty().lowercase()
+        return (url.scheme == "https" || url.scheme == "http") &&
             (host == "cimaa4u.live" || host == "www.cimaa4u.live" ||
              host == "cimaa-4u.cam" || host == "www.cimaa-4u.cam")
     }
@@ -53,7 +53,7 @@ class CatalogBrowserActivity : Activity() {
             setOnClickListener { browser.loadUrl(homeUrl) }
         })
         status = TextView(this).apply {
-            text = "مكتبة الأفلام والمسلسلات"
+            text = "جارٍ تحميل مكتبة CimaView..."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             setPadding(12, 8, 12, 8)
@@ -69,23 +69,135 @@ class CatalogBrowserActivity : Activity() {
         browser.settings.mediaPlaybackRequiresUserGesture = true
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val target = request.url
-                if (!allowed(target)) {
+                if (!allowed(request.url)) {
                     status.text = "تم منع الانتقال إلى موقع خارجي"
                     return true
                 }
                 return false
             }
+
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                status.text = "جارٍ تحميل المكتبة..."
+                if (!url.contains("__cimaview_catalog__")) status.text = "جارٍ تحميل الصفحة..."
             }
+
             override fun onPageFinished(view: WebView, url: String) {
-                status.text = "المكتبة جاهزة"
+                if (url.contains("__cimaview_catalog__")) {
+                    status.text = "كتالوج CimaView"
+                    return
+                }
+                val uri = android.net.Uri.parse(url)
+                if (uri.path.isNullOrBlank() || uri.path == "/") {
+                    status.text = "جارٍ تجهيز بطاقات الأفلام والمسلسلات..."
+                    extractVisibleCards()
+                } else {
+                    status.text = "تفاصيل العمل"
+                }
             }
         }
         root.addView(browser, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         if (savedInstanceState != null) browser.restoreState(savedInstanceState) else browser.loadUrl(homeUrl)
+    }
+
+    private fun extractVisibleCards() {
+        val script = """
+            (function() {
+              const found = [];
+              const seen = new Set();
+              const nodes = document.querySelectorAll('a.show-card, a[href*="/film/"], a[href*="/series/"], a[href*="/episode/"], a[href*="/show/"]');
+              nodes.forEach(a => {
+                try {
+                  const u = new URL(a.href, location.href);
+                  const host = u.hostname.toLowerCase();
+                  if (!['cimaa4u.live','www.cimaa4u.live','cimaa-4u.cam','www.cimaa-4u.cam'].includes(host)) return;
+                  const path = u.pathname.toLowerCase();
+                  const isMovie = path.includes('/film/');
+                  const isSeries = path.includes('/series/') || path.includes('/episode/') || path.includes('/show/');
+                  if (!isMovie && !isSeries) return;
+                  if (seen.has(u.href)) return;
+                  const img = a.querySelector('img');
+                  const titleNode = a.querySelector('h2,h3,.title,[class*="title"]');
+                  let title = (titleNode && titleNode.textContent) || (img && img.alt) || a.getAttribute('title') || a.textContent || '';
+                  title = title.replace(/\s+/g, ' ').trim();
+                  if (!title || title.length < 2) return;
+                  let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || img.getAttribute('data-original') || '') : '';
+                  if (image) image = new URL(image, location.href).href;
+                  seen.add(u.href);
+                  found.push({title:title, url:u.href, image:image, kind:isMovie?'movie':'series'});
+                } catch(e) {}
+              });
+              return JSON.stringify(found.slice(0, 80));
+            })();
+        """.trimIndent()
+        browser.evaluateJavascript(script) { raw ->
+            try {
+                val jsonText = JSONTokener(raw ?: "null").nextValue() as? String ?: return@evaluateJavascript
+                val items = JSONArray(jsonText)
+                if (items.length() == 0) {
+                    status.text = "لم نعثر على بطاقات ظاهرة؛ يمكنك استخدام تصفح الموقع"
+                    return@evaluateJavascript
+                }
+                renderCatalog(items)
+            } catch (_: Exception) {
+                status.text = "تعذر تجهيز البطاقات؛ يمكنك تصفح الموقع مباشرة"
+            }
+        }
+    }
+
+    private fun escape(value: String): String =
+        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;")
+
+    private fun renderCatalog(items: JSONArray) {
+        val cards = StringBuilder()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val title = escape(item.optString("title"))
+            val url = escape(item.optString("url"))
+            val image = escape(item.optString("image"))
+            val kind = escape(item.optString("kind"))
+            val poster = if (image.isNotBlank()) {
+                "background-image:linear-gradient(0deg,#050912dd,transparent 65%),url('$image');"
+            } else {
+                "background:linear-gradient(145deg,#31556b,#101827 65%,#68456e);"
+            }
+            cards.append(
+                "<a class='card' data-kind='$kind' href='$url'><div class='poster' style=\"$poster\"></div>" +
+                "<div class='name'>$title</div><div class='meta'>${if (kind == "movie") "فيلم" else "مسلسل"}</div></a>"
+            )
+        }
+        val html = """
+            <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+              *{box-sizing:border-box}body{margin:0;padding:14px;background:#090d18;color:#f5f7fb;font-family:system-ui,sans-serif}
+              h2{font-size:21px;margin:8px 2px 14px}.filters{display:flex;gap:8px;margin-bottom:16px}
+              button{border:1px solid #29364d;border-radius:22px;padding:9px 16px;background:#151f31;color:#fff}
+              button.active{background:#16dbc6;color:#06211f;font-weight:700}
+              .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+              .card{display:block;text-decoration:none;color:#f5f7fb;min-width:0}
+              .poster{aspect-ratio:2/2.8;border-radius:15px;background-size:cover;background-position:center;background-color:#18243a;border:1px solid #34425a}
+              .name{font-size:14px;font-weight:700;padding:8px 3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+              .meta{font-size:11px;color:#a8b4c8;padding:0 3px 8px}
+              .empty{color:#a8b4c8;text-align:center;padding:28px}
+            </style></head><body>
+            <h2>اكتشف مكتبة الأفلام والمسلسلات</h2>
+            <div class="filters"><button class="active" data-filter="all">الكل</button><button data-filter="movie">أفلام</button><button data-filter="series">مسلسلات</button></div>
+            <div class="grid" id="cards">$cards</div>
+            <script>
+              document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
+                document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));
+                document.querySelectorAll('.card').forEach(c=>c.style.display=(b.dataset.filter==='all'||c.dataset.kind===b.dataset.filter)?'block':'none');
+              }));
+            </script></body></html>
+        """.trimIndent()
+        browser.loadDataWithBaseURL(
+            "https://cimaa4u.live/__cimaview_catalog__/",
+            html,
+            "text/html",
+            "UTF-8",
+            null
+        )
     }
 
     override fun onBackPressed() {
