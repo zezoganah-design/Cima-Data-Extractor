@@ -249,7 +249,7 @@ class DesignPreviewActivity : Activity() {
                           const img = node.querySelector('img') || (a && a.querySelector('img'));
                           const titleNode = node.querySelector('h2,h3,.title,[class*="title"]') || (a && a.querySelector('h2,h3,.title,[class*="title"]'));
                           let title = (titleNode && titleNode.textContent) || (img && img.alt) || (a && a.getAttribute('title')) || node.getAttribute('title') || node.textContent || '';
-                          title = title.replace(/\\s+/g, ' ').trim();
+                          title = title.replace(/\s+/g, ' ').trim();
                           if (title.length < 2) return;
                           let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-lazy-src') || '') : '';
                           if (image) image = new URL(image, location.href).href;
