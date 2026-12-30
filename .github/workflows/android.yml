@@ -3,7 +3,7 @@ name: Android Build # episode route support 1.2.11
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, design/independent-ui-prototype ]
 
 jobs:
   build:
