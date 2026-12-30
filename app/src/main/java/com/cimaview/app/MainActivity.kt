@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
-    private val diagnosticLog = StringBuilder("CimaView 1.2.15 diagnostic\n")
+    private val diagnosticLog = StringBuilder("CimaView 1.2.16 diagnostic\n")
     private val diagnosticBridge = object {
         @JavascriptInterface
         fun report(line: String) {
@@ -381,7 +381,11 @@ class MainActivity : Activity() {
               window.__cimaReplayLastAction = function() {
                 var age = Date.now() - (window.__cimaLastActionAt || 0);
                 var filmUrl = window.__cimaLastFilmUrl;
-                if (filmUrl && Date.now() - (window.__cimaLastFilmAt || 0) <= 8000) {
+                // On a playback page, replay the actual play control first.
+                // The remembered film-details candidate often points backwards
+                // to /film/ and must not override the user's play action.
+                var onPlaybackPage = /^\\/(watch|episode)\\//.test(location.pathname);
+                if (!onPlaybackPage && filmUrl && Date.now() - (window.__cimaLastFilmAt || 0) <= 8000) {
                   window.__cimaLastFilmUrl = null;
                   location.assign(filmUrl);
                   return true;
