@@ -303,7 +303,13 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
-            webView.loadUrl(homeUrl)
+            val requested = intent.getStringExtra("start_url")
+            val requestedUri = runCatching { Uri.parse(requested.orEmpty()) }.getOrNull()
+            val requestedHost = requestedUri?.host.orEmpty()
+            val safeRequested = requestedUri != null &&
+                (requestedUri.scheme.equals("https", true) || requestedUri.scheme.equals("http", true)) &&
+                isSupportedHost(requestedHost)
+            webView.loadUrl(if (safeRequested) requestedUri.toString() else homeUrl)
         }
     }
 
@@ -319,7 +325,7 @@ class MainActivity : Activity() {
               function validContentUrl(value) {
                 try {
                   var u = new URL(value, location.href);
-                  return (["cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam"].indexOf(u.hostname.toLowerCase()) !== -1) && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0) ? u.href : "";
+                  return (["cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam"].indexOf(u.hostname.toLowerCase()) !== -1) && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0 || u.pathname.indexOf("/series/") === 0 || u.pathname.indexOf("/show/") === 0 || u.pathname.indexOf("/watch/") === 0) ? u.href : "";
                 } catch (ignored) { return ""; }
               }
 
@@ -552,7 +558,11 @@ class MainActivity : Activity() {
             val uri = Uri.parse(rawUrl)
             (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) &&
                 isSupportedHost(uri.host.orEmpty()) &&
-                uri.path.orEmpty().let { it.startsWith("/film/") || it.startsWith("/episode/") }
+                uri.path.orEmpty().let {
+                    it.startsWith("/film/") || it.startsWith("/episode/") ||
+                        it.startsWith("/series/") || it.startsWith("/show/") ||
+                        it.startsWith("/watch/")
+                }
         } catch (_: Exception) {
             false
         }
