@@ -11,6 +11,11 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 
 class DesignPreviewActivity : Activity() {
     private val bg = Color.rgb(9, 13, 24)
@@ -22,12 +27,15 @@ class DesignPreviewActivity : Activity() {
     private var current = "home"
     private val films = listOf("المهمة الأخيرة", "مدينة الظلال", "رحلة مجهولة", "الطريق الطويل")
     private val shows = listOf("القهوة المالحة", "حكاية جديدة", "ليالي المدينة", "ما وراء الباب")
+    private var catalogueFetcher: WebView? = null
+    private val cataloguePrefs by lazy { getSharedPreferences("cimaview_catalogue", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
         showScreen("home")
+        startCatalogueSync()
     }
 
     private fun rounded(color: Int, radius: Float = 18f): GradientDrawable =
@@ -109,6 +117,119 @@ class DesignPreviewActivity : Activity() {
         startActivity(android.content.Intent(this, CatalogBrowserActivity::class.java))
     }
 
+
+    private fun cachedItems(kind: String): List<JSONObject> {
+        val raw = cataloguePrefs.getString("items", null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                .filter { it.optString("kind") == kind }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun openCatalog(itemUrl: String? = null) {
+        val intent = android.content.Intent(this, CatalogBrowserActivity::class.java)
+        if (!itemUrl.isNullOrBlank()) intent.putExtra("start_url", itemUrl)
+        startActivity(intent)
+    }
+
+    private fun addCatalogShelf(kind: String, limit: Int) {
+        val items = cachedItems(kind).take(limit)
+        if (items.isEmpty()) {
+            content.addView(text("جارٍ تحميل الأعمال الفعلية من المكتبة...", 12f, muted))
+            return
+        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        items.forEach { item ->
+            val title = item.optString("title", "عمل بدون عنوان")
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = rounded(panel)
+                setOnClickListener { openCatalog(item.optString("url")) }
+            }
+            val poster = TextView(this).apply {
+                text = "▶"
+                gravity = Gravity.CENTER
+                textSize = 28f
+                setTextColor(teal)
+                background = rounded(Color.rgb(38, 52, 68), 14f)
+                height = dp(145)
+            }
+            wrapper.addView(poster)
+            wrapper.addView(text(title, 13f, white, true))
+            wrapper.addView(text(if (kind == "movie") "فيلم" else "مسلسل", 11f, muted))
+            row.addView(wrapper, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(5); marginEnd = dp(5)
+            })
+        }
+        content.addView(row)
+    }
+
+    private fun showCatalogList(kind: String) {
+        val items = cachedItems(kind)
+        if (items.isEmpty()) {
+            content.addView(text("جارٍ تحميل المكتبة الفعلية. اسحب للتحديث أو افتح الكتالوج الكامل.", 13f, muted))
+        } else {
+            items.take(60).forEach { item ->
+                val title = item.optString("title", "عمل بدون عنوان")
+                content.addView(button((if (kind == "movie") "🎬  " else "📺  ") + title, {
+                    openCatalog(item.optString("url"))
+                }))
+            }
+        }
+        content.addView(button("فتح الكتالوج الكامل", { openCatalog() }, true))
+    }
+
+    private fun startCatalogueSync() {
+        if (catalogueFetcher != null) return
+        val fetcher = WebView(this)
+        catalogueFetcher = fetcher
+        fetcher.settings.javaScriptEnabled = true
+        fetcher.settings.domStorageEnabled = true
+        fetcher.settings.loadsImagesAutomatically = true
+        fetcher.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                val script = """
+                    (function() {
+                      const found = [], seen = new Set();
+                      document.querySelectorAll('a.show-card, a[href*="/film/"], a[href*="/series/"], a[href*="/episode/"], a[href*="/show/"]').forEach(a => {
+                        try {
+                          const u = new URL(a.href, location.href);
+                          if (!['cimaa4u.live','www.cimaa4u.live','cimaa-4u.cam','www.cimaa-4u.cam'].includes(u.hostname.toLowerCase())) return;
+                          const path = u.pathname.toLowerCase();
+                          const movie = path.includes('/film/');
+                          const series = path.includes('/series/') || path.includes('/episode/') || path.includes('/show/');
+                          if ((!movie && !series) || seen.has(u.href)) return;
+                          const img = a.querySelector('img');
+                          const node = a.querySelector('h2,h3,.title,[class*="title"]');
+                          let title = (node && node.textContent) || (img && img.alt) || a.getAttribute('title') || a.textContent || '';
+                          title = title.replace(/\s+/g, ' ').trim();
+                          if (title.length < 2) return;
+                          let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || '') : '';
+                          if (image) image = new URL(image, location.href).href;
+                          seen.add(u.href);
+                          found.push({title:title,url:u.href,image:image,kind:movie?'movie':'series'});
+                        } catch(e) {}
+                      });
+                      return JSON.stringify(found.slice(0, 80));
+                    })();
+                """.trimIndent()
+                view.evaluateJavascript(script) { raw ->
+                    val json = runCatching { JSONTokener(raw ?: "null").nextValue() as? String }.getOrNull()
+                    if (!json.isNullOrBlank()) {
+                        val count = runCatching { JSONArray(json).length() }.getOrDefault(0)
+                        if (count > 0) {
+                            cataloguePrefs.edit().putString("items", json).apply()
+                            runOnUiThread { showScreen(current) }
+                        }
+                    }
+                }
+            }
+        }
+        fetcher.loadUrl("https://cimaa-4u.cam/")
+    }
+
     private fun showScreen(screen: String) {
         current = screen
         val root = LinearLayout(this).apply {
@@ -155,25 +276,21 @@ class DesignPreviewActivity : Activity() {
                 hero.addView(text("أفلام ومسلسلات في مكان واحد", 14f, muted))
                 hero.addView(button("استكشف الأفلام", { showScreen("movies") }, true))
                 content.addView(hero)
-                content.addView(button("تصفح مكتبة الأفلام والمسلسلات الفعلية", { openCatalog() }, true))
-                sectionTitle("معاينة شكل الأقسام")
-                content.addView(text("العناوين التالية أمثلة للتصميم. اضغط زر تصفح المكتبة لعرض المحتوى الفعلي.", 12f, muted))
+                content.addView(button("فتح مكتبة الأفلام والمسلسلات", { openCatalog() }, true))
                 sectionTitle("أحدث الأفلام")
-                shelf(films, "movie")
+                addCatalogShelf("movie", 2)
+                content.addView(button("عرض كل الأفلام", { showScreen("movies") }))
                 sectionTitle("أحدث المسلسلات")
-                shelf(shows, "series")
+                addCatalogShelf("series", 2)
+                content.addView(button("عرض كل المسلسلات", { showScreen("series") }))
             }
             "movies" -> {
                 sectionTitle("الأفلام")
-                content.addView(text("هذه قائمة توضيحية للتصميم وليست بيانات الموقع الحية.", 12f, muted))
-                content.addView(button("فتح مكتبة الأفلام الفعلية", { openCatalog() }, true))
-                films.forEach { name -> content.addView(button("🎬  $name　　2026", { showScreen("movie") })) }
+                showCatalogList("movie")
             }
             "series" -> {
                 sectionTitle("المسلسلات")
-                content.addView(text("هذه قائمة توضيحية للتصميم وليست بيانات الموقع الحية.", 12f, muted))
-                content.addView(button("فتح مكتبة المسلسلات الفعلية", { openCatalog() }, true))
-                shows.forEach { name -> content.addView(button("📺  $name　　2025", { showScreen("series-detail") })) }
+                showCatalogList("series")
             }
             "movie" -> {
                 sectionTitle("تفاصيل الفيلم")
@@ -212,6 +329,15 @@ class DesignPreviewActivity : Activity() {
             startActivity(android.content.Intent(this, MainActivity::class.java))
         }))
         setContentView(root)
+    }
+
+    override fun onDestroy() {
+        catalogueFetcher?.let {
+            it.stopLoading()
+            it.destroy()
+            catalogueFetcher = null
+        }
+        super.onDestroy()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
