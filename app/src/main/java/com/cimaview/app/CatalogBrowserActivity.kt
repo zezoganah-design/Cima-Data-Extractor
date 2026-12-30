@@ -75,15 +75,19 @@ class CatalogBrowserActivity : Activity() {
             @JavascriptInterface
             fun loadMore() {
                 runOnUiThread {
-                    if (!browser.url.orEmpty().contains("__cimaview_catalog__")) return@runOnUiThread
                     val target = nextPageUrl
-                    if (target.isNullOrBlank() || !allowed(android.net.Uri.parse(target))) {
+                    if (target.isNullOrBlank()) {
                         status.text = "لا توجد صفحات إضافية متاحة"
                         return@runOnUiThread
                     }
+                    val parsedTarget = runCatching { android.net.Uri.parse(target) }.getOrNull()
+                    if (parsedTarget == null || !allowed(parsedTarget)) {
+                        status.text = "تعذر فتح الصفحة التالية لأنها خارج نطاق الموقع المسموح"
+                        return@runOnUiThread
+                    }
                     nextPageUrl = null
-                    status.text = "جارٍ تحميل دفعة جديدة..."
-                    browser.loadUrl(target)
+                    status.text = "جارٍ تحميل الدفعة التالية..."
+                    browser.loadUrl(parsedTarget.toString())
                 }
             }
         }, "CimaBridge")
@@ -141,8 +145,11 @@ class CatalogBrowserActivity : Activity() {
                   found.push({title:title, url:u.href, image:image, kind:isMovie?'movie':'series'});
                 } catch(e) {}
               });
-              const next = document.querySelector('a[rel="next"], .pagination a.next, a.next.page-numbers, a[aria-label*="Next"], a[aria-label*="التالي"]');
-              const nextUrl = next ? next.href : '';
+              const next = document.querySelector(
+                'a[rel="next"], link[rel="next"], .pagination a.next, a.next.page-numbers, ' +
+                '.page-numbers:not(.current), .nav-links a, a[aria-label*="Next"], a[aria-label*="التالي"]'
+              );
+              const nextUrl = next ? new URL(next.href, location.href).href : '';
               return JSON.stringify({items:found.slice(0, 80), next:nextUrl});
             })();
         """.trimIndent()
@@ -161,6 +168,7 @@ class CatalogBrowserActivity : Activity() {
                     status.text = "لم نعثر على بطاقات ظاهرة؛ يمكنك تصفح الموقع مباشرة"
                     return@evaluateJavascript
                 }
+                status.text = "تم تحديث الكتالوج — إجمالي الأعمال: " + collected.length()
                 renderCatalog(collected)
             } catch (_: Exception) {
                 status.text = "تعذر تجهيز البطاقات؛ يمكنك تصفح الموقع مباشرة"
