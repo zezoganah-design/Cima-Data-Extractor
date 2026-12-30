@@ -197,7 +197,7 @@ class CatalogBrowserActivity : Activity() {
                 "background:linear-gradient(145deg,#31556b,#101827 65%,#68456e);"
             }
             cards.append(
-                "<a class='card' data-kind='$kind' href='$url'><div class='poster' style=\"$poster\"></div>" +
+                "<a class='card' data-kind='$kind' style='display:${if (visible) "block" else "none"}' href='$url'><div class='poster' style=\"$poster\"></div>" +
                 "<div class='name'>$title</div><div class='meta'>${if (kind == "movie") "فيلم" else "مسلسل"}</div></a>"
             )
         }
