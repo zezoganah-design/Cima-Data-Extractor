@@ -117,7 +117,13 @@ class CatalogBrowserActivity : Activity() {
         }
         root.addView(browser, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        if (savedInstanceState != null) browser.restoreState(savedInstanceState) else browser.loadUrl(homeUrl)
+        if (savedInstanceState != null) {
+            browser.restoreState(savedInstanceState)
+        } else {
+            val requestedUrl = intent.getStringExtra("start_url")
+            val target = requestedUrl?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+            browser.loadUrl(if (target != null && allowed(target)) target.toString() else homeUrl)
+        }
     }
 
     private fun extractVisibleCards() {
