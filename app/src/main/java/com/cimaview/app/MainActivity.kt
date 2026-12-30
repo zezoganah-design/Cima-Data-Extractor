@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
-    private val diagnosticLog = StringBuilder("CimaView 1.2.11 diagnostic\n")
+    private val diagnosticLog = StringBuilder("CimaView 1.2.15 diagnostic\n")
     private val diagnosticBridge = object {
         @JavascriptInterface
         fun report(line: String) {
@@ -165,7 +165,7 @@ class MainActivity : Activity() {
                         val scheme = target.scheme.orEmpty().lowercase()
                         val host = target.host.orEmpty().lowercase()
                         if ((scheme != "http" && scheme != "https") ||
-                            (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
+                            !isSupportedHost(host)) {
                             status.text = "تم منع إعلان/رابط خارجي من النافذة المنبثقة: " + target
                             if (isPlaybackPage(v.url.orEmpty()) || isFilmDetailsUrl(v.url.orEmpty())) replayLastUserAction(v) else continueToCapturedFilm()
                             return true
@@ -218,7 +218,7 @@ class MainActivity : Activity() {
                 val scheme = target.scheme.orEmpty().lowercase()
                 val host = target.host.orEmpty().lowercase()
                 if ((scheme != "http" && scheme != "https") ||
-                    (host != "cimaa4u.live" && host != "www.cimaa4u.live")) {
+                    !isSupportedHost(host)) {
                     status.text = "تم منع الانتقال إلى رابط خارجي: " + target
                     if (isPlaybackPage(view.url.orEmpty()) || isFilmDetailsUrl(view.url.orEmpty())) replayLastUserAction(view) else continueToCapturedFilm()
                     return true
@@ -290,7 +290,7 @@ class MainActivity : Activity() {
               function validContentUrl(value) {
                 try {
                   var u = new URL(value, location.href);
-                  return (u.hostname === "cimaa4u.live" || u.hostname === "www.cimaa4u.live") && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0) ? u.href : "";
+                  return (["cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam"].indexOf(u.hostname.toLowerCase()) !== -1) && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0) ? u.href : "";
                 } catch (ignored) { return ""; }
               }
 
@@ -400,10 +400,17 @@ class MainActivity : Activity() {
         """.trimIndent()
         target.evaluateJavascript(script, null)
     }
+    private fun isSupportedHost(host: String): Boolean {
+        return host.equals("cimaa4u.live", ignoreCase = true) ||
+            host.equals("www.cimaa4u.live", ignoreCase = true) ||
+            host.equals("cimaa-4u.cam", ignoreCase = true) ||
+            host.equals("www.cimaa-4u.cam", ignoreCase = true)
+    }
+
     private fun isPlaybackPage(rawUrl: String): Boolean {
         return try {
             val uri = Uri.parse(rawUrl)
-            uri.host.equals("cimaa4u.live", ignoreCase = true) &&
+            isSupportedHost(uri.host.orEmpty()) &&
                 (uri.path.orEmpty().startsWith("/watch/") || uri.path.orEmpty().startsWith("/episode/"))
         } catch (_: Exception) {
             false
@@ -479,8 +486,8 @@ class MainActivity : Activity() {
     private fun isFilmDetailsUrl(rawUrl: String): Boolean {
         return try {
             val uri = Uri.parse(rawUrl)
-            uri.scheme.equals("https", ignoreCase = true) &&
-                uri.host.equals("cimaa4u.live", ignoreCase = true) &&
+            (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) &&
+                isSupportedHost(uri.host.orEmpty()) &&
                 uri.path.orEmpty().let { it.startsWith("/film/") || it.startsWith("/episode/") }
         } catch (_: Exception) {
             false
