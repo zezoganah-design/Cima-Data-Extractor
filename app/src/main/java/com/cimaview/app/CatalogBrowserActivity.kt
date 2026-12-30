@@ -18,7 +18,7 @@ import org.json.JSONTokener
  * in a CimaView-style grid. Playback URLs and hidden page data are not collected.
  */
 class CatalogBrowserActivity : Activity() {
-    private val homeUrl = "https://cimaa4u.live/"
+    private val homeUrl = "https://cimaa-4u.cam/"
     private lateinit var browser: WebView
     private lateinit var status: TextView
 
