@@ -26,6 +26,7 @@ class CatalogBrowserActivity : Activity() {
     private val collectedUrls = mutableSetOf<String>()
     private var nextPageUrl: String? = null
     private var selectedFilter: String = "all"
+    private var detailPageMode: Boolean = false
 
     private fun allowed(url: android.net.Uri): Boolean {
         val host = url.host.orEmpty().lowercase()
@@ -99,6 +100,9 @@ class CatalogBrowserActivity : Activity() {
                     status.text = "تم منع الانتقال إلى موقع خارجي"
                     return true
                 }
+                val path = request.url.path.orEmpty().lowercase()
+                detailPageMode = path.contains("/film/") || path.contains("/series/") ||
+                    path.contains("/episode/") || path.contains("/show/")
                 return false
             }
 
@@ -108,7 +112,12 @@ class CatalogBrowserActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.contains("__cimaview_catalog__")) {
+                    detailPageMode = false
                     status.text = "كتالوج CimaView"
+                    return
+                }
+                if (detailPageMode) {
+                    status.text = "صفحة العمل — يمكنك متابعة المشاهدة من مشغل الموقع"
                     return
                 }
                 status.text = "جارٍ جمع بطاقات الأفلام والمسلسلات..."
@@ -122,6 +131,12 @@ class CatalogBrowserActivity : Activity() {
         } else {
             val requestedUrl = intent.getStringExtra("start_url")
             val target = requestedUrl?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+            detailPageMode = target != null && allowed(target) && (
+                target.path.orEmpty().lowercase().contains("/film/") ||
+                target.path.orEmpty().lowercase().contains("/series/") ||
+                target.path.orEmpty().lowercase().contains("/episode/") ||
+                target.path.orEmpty().lowercase().contains("/show/")
+            )
             browser.loadUrl(if (target != null && allowed(target)) target.toString() else homeUrl)
         }
     }
