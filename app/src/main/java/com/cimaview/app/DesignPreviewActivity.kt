@@ -185,6 +185,8 @@ class DesignPreviewActivity : Activity() {
         if (catalogueFetcher != null) return
         val fetcher = WebView(this)
         catalogueFetcher = fetcher
+        // Keep the data WebView attached; detached WebViews may not reliably execute page scripts.
+        addContentView(fetcher, android.widget.FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START))
         fetcher.settings.javaScriptEnabled = true
         fetcher.settings.domStorageEnabled = true
         fetcher.settings.loadsImagesAutomatically = true
@@ -193,17 +195,20 @@ class DesignPreviewActivity : Activity() {
                 val script = """
                     (function() {
                       const found = [], seen = new Set();
-                      document.querySelectorAll('a.show-card, a[href*="/film/"], a[href*="/series/"], a[href*="/episode/"], a[href*="/show/"]').forEach(a => {
+                      document.querySelectorAll('.show-card, a.show-card, a[href*="/film/"], a[href*="/series/"], a[href*="/episode/"], a[href*="/show/"]').forEach(node => {
                         try {
-                          const u = new URL(a.href, location.href);
+                          const a = node.matches('a[href]') ? node : (node.querySelector('a[href]') || node.closest('a[href]'));
+                          const rawHref = (a && a.href) || node.getAttribute('data-href') || node.getAttribute('data-url') || '';
+                          if (!rawHref) return;
+                          const u = new URL(rawHref, location.href);
                           if (!['cimaa4u.live','www.cimaa4u.live','cimaa-4u.cam','www.cimaa-4u.cam'].includes(u.hostname.toLowerCase())) return;
                           const path = u.pathname.toLowerCase();
-                          const movie = path.includes('/film/');
+                          const movie = path.includes('/film/') || path.includes('/movie/');
                           const series = path.includes('/series/') || path.includes('/episode/') || path.includes('/show/');
                           if ((!movie && !series) || seen.has(u.href)) return;
-                          const img = a.querySelector('img');
-                          const node = a.querySelector('h2,h3,.title,[class*="title"]');
-                          let title = (node && node.textContent) || (img && img.alt) || a.getAttribute('title') || a.textContent || '';
+                          const img = node.querySelector('img') || (a && a.querySelector('img'));
+                          const titleNode = node.querySelector('h2,h3,.title,[class*="title"]') || (a && a.querySelector('h2,h3,.title,[class*="title"]'));
+                          let title = (titleNode && titleNode.textContent) || (img && img.alt) || (a && a.getAttribute('title')) || node.getAttribute('title') || node.textContent || '';
                           title = title.replace(/\s+/g, ' ').trim();
                           if (title.length < 2) return;
                           let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || '') : '';
