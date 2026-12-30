@@ -127,6 +127,49 @@ class MainActivity : Activity() {
             setAcceptThirdPartyCookies(webView, true)
         }
         webView.webChromeClient = object : WebChromeClient() {
+            // Keep HTML5 video playback inside CimaView and support its fullscreen mode.
+            private var fullScreenView: View? = null
+            private var fullScreenCallback: WebChromeClient.CustomViewCallback? = null
+            private var previousSystemUiVisibility: Int = 0
+
+            override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+                if (fullScreenView != null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                val decor = window.decorView as? FrameLayout
+                if (decor == null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                fullScreenView = view
+                fullScreenCallback = callback
+                previousSystemUiVisibility = decor.systemUiVisibility
+                root.visibility = View.GONE
+                decor.addView(view, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ))
+                decor.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                )
+            }
+
+            override fun onHideCustomView() {
+                val decor = window.decorView as? FrameLayout
+                fullScreenView?.let { decor?.removeView(it) }
+                fullScreenView = null
+                fullScreenCallback?.onCustomViewHidden()
+                fullScreenCallback = null
+                decor?.systemUiVisibility = previousSystemUiVisibility
+                root.visibility = View.VISIBLE
+            }
+
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,
