@@ -23,7 +23,7 @@ import android.widget.TextView
 import androidx.browser.customtabs.CustomTabsIntent
 
 class MainActivity : Activity() {
-    private val homeUrl = "https://cimaa4u.live/"
+    private val homeUrl = "https://cimaa-4u.cam/"
     private lateinit var webView: WebView
     private lateinit var mainWebView: WebView
     private lateinit var webContainer: FrameLayout
