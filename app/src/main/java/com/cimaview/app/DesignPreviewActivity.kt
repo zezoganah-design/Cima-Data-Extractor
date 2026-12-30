@@ -3,6 +3,10 @@ package com.cimaview.app
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.BitmapFactory
+import android.widget.ImageView
+import android.os.Handler
+import android.os.Looper
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -28,6 +32,9 @@ class DesignPreviewActivity : Activity() {
     private val films = listOf("المهمة الأخيرة", "مدينة الظلال", "رحلة مجهولة", "الطريق الطويل")
     private val shows = listOf("القهوة المالحة", "حكاية جديدة", "ليالي المدينة", "ما وراء الباب")
     private var catalogueFetcher: WebView? = null
+    private val syncItems = linkedMapOf<String, JSONObject>()
+    private var syncPageCount = 0
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val cataloguePrefs by lazy { getSharedPreferences("cimaview_catalogue", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,15 +101,14 @@ class DesignPreviewActivity : Activity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         items.take(2).forEach { name ->
             val wrapper = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val poster = TextView(this).apply {
-                text = "▶"
-                gravity = Gravity.CENTER
-                textSize = 28f
-                setTextColor(teal)
+            val poster = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 background = rounded(Color.rgb(38, 52, 68), 14f)
-                height = dp(145)
+                layoutParams = LinearLayout.LayoutParams(-1, dp(175))
+                clipToOutline = true
             }
             wrapper.addView(poster)
+            loadPoster(item.optString("image"), poster)
             wrapper.addView(text(name, 14f, white, true))
             wrapper.addView(text(if (kind == "movie") "فيلم · 2026" else "مسلسل · 2025", 11f, muted))
             wrapper.setOnClickListener { showScreen(if (kind == "movie") "movie" else "series") }
@@ -173,25 +179,59 @@ class DesignPreviewActivity : Activity() {
         } else {
             items.take(60).forEach { item ->
                 val title = item.optString("title", "عمل بدون عنوان")
-                content.addView(button((if (kind == "movie") "🎬  " else "📺  ") + title, {
-                    openCatalog(item.optString("url"))
-                }))
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    background = rounded(panel)
+                    setOnClickListener { openCatalog(item.optString("url")) }
+                }
+                val poster = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(Color.rgb(38, 52, 68), 10f)
+                    layoutParams = LinearLayout.LayoutParams(dp(82), dp(112))
+                    clipToOutline = true
+                }
+                loadPoster(item.optString("image"), poster)
+                row.addView(poster)
+                row.addView(text(title, 14f, white, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = dp(12)
+                })
+                content.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                })
             }
         }
         content.addView(button("فتح الكتالوج الكامل", { openCatalog() }, true))
     }
 
+    private fun loadPoster(url: String, target: ImageView) {
+        if (url.isBlank()) return
+        Thread {
+            val bitmap = runCatching {
+                val connection = java.net.URL(url).openConnection().apply {
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                }
+                connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            if (bitmap != null) mainHandler.post { target.setImageBitmap(bitmap) }
+        }.start()
+    }
+
     private fun startCatalogueSync() {
         if (catalogueFetcher != null) return
+        syncItems.clear()
+        syncPageCount = 0
         val fetcher = WebView(this)
         catalogueFetcher = fetcher
-        // Keep the data WebView attached; detached WebViews may not reliably execute page scripts.
         addContentView(fetcher, android.widget.FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START))
         fetcher.settings.javaScriptEnabled = true
         fetcher.settings.domStorageEnabled = true
         fetcher.settings.loadsImagesAutomatically = true
         fetcher.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
+                syncPageCount++
                 val script = """
                     (function() {
                       const found = [], seen = new Set();
@@ -209,24 +249,43 @@ class DesignPreviewActivity : Activity() {
                           const img = node.querySelector('img') || (a && a.querySelector('img'));
                           const titleNode = node.querySelector('h2,h3,.title,[class*="title"]') || (a && a.querySelector('h2,h3,.title,[class*="title"]'));
                           let title = (titleNode && titleNode.textContent) || (img && img.alt) || (a && a.getAttribute('title')) || node.getAttribute('title') || node.textContent || '';
-                          title = title.replace(/\s+/g, ' ').trim();
+                          title = title.replace(/\\s+/g, ' ').trim();
                           if (title.length < 2) return;
-                          let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || '') : '';
+                          let image = img ? (img.currentSrc || img.src || img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-lazy-src') || '') : '';
                           if (image) image = new URL(image, location.href).href;
                           seen.add(u.href);
                           found.push({title:title,url:u.href,image:image,kind:movie?'movie':'series'});
                         } catch(e) {}
                       });
-                      return JSON.stringify(found.slice(0, 80));
+                      const next = document.querySelector('a[rel="next"], .pagination a.next, a.next.page-numbers, a[aria-label*="التالي"]');
+                      const nextUrl = next ? new URL(next.href, location.href).href : '';
+                      return JSON.stringify({items:found, next:nextUrl});
                     })();
                 """.trimIndent()
                 view.evaluateJavascript(script) { raw ->
                     val json = runCatching { JSONTokener(raw ?: "null").nextValue() as? String }.getOrNull()
                     if (!json.isNullOrBlank()) {
-                        val count = runCatching { JSONArray(json).length() }.getOrDefault(0)
-                        if (count > 0) {
-                            cataloguePrefs.edit().putString("items", json).apply()
-                            runOnUiThread { showScreen(current) }
+                        runCatching {
+                            val result = JSONObject(json)
+                            val items = result.optJSONArray("items") ?: JSONArray()
+                            for (i in 0 until items.length()) {
+                                val item = items.optJSONObject(i) ?: continue
+                                val itemUrl = item.optString("url")
+                                if (itemUrl.isNotBlank()) syncItems[itemUrl] = item
+                            }
+                            val next = result.optString("next")
+                            val nextUri = runCatching { android.net.Uri.parse(next) }.getOrNull()
+                            val host = nextUri?.host.orEmpty().lowercase()
+                            val safeNext = nextUri != null && nextUri.scheme == "https" &&
+                                host in setOf("cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam")
+                            if (safeNext && syncPageCount < 10 && next != url && syncItems.size < 500) {
+                                view.loadUrl(next)
+                            } else if (syncItems.isNotEmpty()) {
+                                val all = JSONArray()
+                                syncItems.values.forEach { all.put(it) }
+                                cataloguePrefs.edit().putString("items", all.toString()).apply()
+                                runOnUiThread { showScreen(current) }
+                            }
                         }
                     }
                 }
