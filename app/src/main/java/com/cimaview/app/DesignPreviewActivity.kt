@@ -108,7 +108,6 @@ class DesignPreviewActivity : Activity() {
                 clipToOutline = true
             }
             wrapper.addView(poster)
-            loadPoster(item.optString("image"), poster)
             wrapper.addView(text(name, 14f, white, true))
             wrapper.addView(text(if (kind == "movie") "فيلم · 2026" else "مسلسل · 2025", 11f, muted))
             wrapper.setOnClickListener { showScreen(if (kind == "movie") "movie" else "series") }
