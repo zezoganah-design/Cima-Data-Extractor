@@ -21,6 +21,9 @@ class CatalogBrowserActivity : Activity() {
     private val homeUrl = "https://cimaa-4u.cam/"
     private lateinit var browser: WebView
     private lateinit var status: TextView
+    private val collected = JSONArray()
+    private val collectedUrls = mutableSetOf<String>()
+    private var nextPageUrl: String? = null
 
     private fun allowed(url: android.net.Uri): Boolean {
         val host = url.host.orEmpty().lowercase()
@@ -85,13 +88,8 @@ class CatalogBrowserActivity : Activity() {
                     status.text = "كتالوج CimaView"
                     return
                 }
-                val uri = android.net.Uri.parse(url)
-                if (uri.path.isNullOrBlank() || uri.path == "/") {
-                    status.text = "جارٍ تجهيز بطاقات الأفلام والمسلسلات..."
-                    extractVisibleCards()
-                } else {
-                    status.text = "تفاصيل العمل"
-                }
+                status.text = "جارٍ جمع بطاقات الأفلام والمسلسلات..."
+                extractVisibleCards()
             }
         }
         root.addView(browser, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -126,18 +124,27 @@ class CatalogBrowserActivity : Activity() {
                   found.push({title:title, url:u.href, image:image, kind:isMovie?'movie':'series'});
                 } catch(e) {}
               });
-              return JSON.stringify(found.slice(0, 80));
+              const next = document.querySelector('a[rel="next"], .pagination a.next, a.next.page-numbers, a[aria-label*="Next"], a[aria-label*="التالي"]');
+              const nextUrl = next ? next.href : '';
+              return JSON.stringify({items:found.slice(0, 80), next:nextUrl});
             })();
         """.trimIndent()
         browser.evaluateJavascript(script) { raw ->
             try {
                 val jsonText = JSONTokener(raw ?: "null").nextValue() as? String ?: return@evaluateJavascript
-                val items = JSONArray(jsonText)
-                if (items.length() == 0) {
-                    status.text = "لم نعثر على بطاقات ظاهرة؛ يمكنك استخدام تصفح الموقع"
+                val result = org.json.JSONObject(jsonText)
+                val items = result.optJSONArray("items") ?: JSONArray()
+                nextPageUrl = result.optString("next").takeIf { it.isNotBlank() && it != "null" }
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val link = item.optString("url")
+                    if (link.isNotBlank() && collectedUrls.add(link)) collected.put(item)
+                }
+                if (collected.length() == 0) {
+                    status.text = "لم نعثر على بطاقات ظاهرة؛ يمكنك تصفح الموقع مباشرة"
                     return@evaluateJavascript
                 }
-                renderCatalog(items)
+                renderCatalog(collected)
             } catch (_: Exception) {
                 status.text = "تعذر تجهيز البطاقات؛ يمكنك تصفح الموقع مباشرة"
             }
@@ -180,10 +187,14 @@ class CatalogBrowserActivity : Activity() {
               .name{font-size:14px;font-weight:700;padding:8px 3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
               .meta{font-size:11px;color:#a8b4c8;padding:0 3px 8px}
               .empty{color:#a8b4c8;text-align:center;padding:28px}
+              .more{display:inline-block;text-decoration:none;border:1px solid #16dbc6;border-radius:22px;padding:10px 18px;color:#16dbc6}
             </style></head><body>
             <h2>اكتشف مكتبة الأفلام والمسلسلات</h2>
             <div class="filters"><button class="active" data-filter="all">الكل</button><button data-filter="movie">أفلام</button><button data-filter="series">مسلسلات</button></div>
             <div class="grid" id="cards">$cards</div>
+            <div style="text-align:center;padding:18px">
+              ${nextPageUrl?.let { "<a class='more' href='${escape(it)}'>تحميل المزيد من الموقع</a>" } ?: ""}
+            </div>
             <script>
               document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
                 document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));
@@ -192,7 +203,7 @@ class CatalogBrowserActivity : Activity() {
             </script></body></html>
         """.trimIndent()
         browser.loadDataWithBaseURL(
-            "https://cimaa4u.live/__cimaview_catalog__/",
+            "https://cimaa-4u.cam/__cimaview_catalog__/",
             html,
             "text/html",
             "UTF-8",
