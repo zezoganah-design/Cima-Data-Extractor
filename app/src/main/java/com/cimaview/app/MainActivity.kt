@@ -31,7 +31,20 @@ class MainActivity : Activity() {
     private lateinit var chromeButton: Button
     private var pendingPopup: WebView? = null
     private var lastAutomaticReplayAt = 0L
-    private val diagnosticLog = StringBuilder("CimaView 1.2.15 diagnostic\n")
+    private val diagnosticLog = StringBuilder("CimaView 1.2.15 media diagnostic\n")
+    private val loggedMediaUrls = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private fun logMediaCandidate(rawUrl: String?) {
+        val value = rawUrl?.trim().orEmpty()
+        if (value.isBlank() || !(value.startsWith("https://") || value.startsWith("http://"))) return
+        val lower = value.lowercase()
+        val looksLikeMedia = listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".webm", ".mp3", ".aac", ".m4s", "videoplayback", "manifest", "playlist", "master.m3u8").any { lower.contains(it) }
+        if (!looksLikeMedia || !loggedMediaUrls.add(value)) return
+        runOnUiThread {
+            diagnosticLog.append("[MEDIA REQUEST] ").append(value).append('\n')
+            if (diagnosticLog.length > 24000) diagnosticLog.delete(0, diagnosticLog.length - 20000)
+        }
+    }
     private val diagnosticBridge = object {
         @JavascriptInterface
         fun report(line: String) {
@@ -159,6 +172,16 @@ class MainActivity : Activity() {
                 }
                 pendingPopup = popup
                 popup.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        logMediaCandidate(request.url.toString())
+                        return super.shouldInterceptRequest(v, request)
+                    }
+
+                    override fun onLoadResource(v: WebView, url: String) {
+                        logMediaCandidate(url)
+                        super.onLoadResource(v, url)
+                    }
+
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                         val target = request.url
                         diagnosticLog.append("[POPUP shouldOverride] ").append(target).append(" mainFrame=").append(request.isForMainFrame).append('\n')
@@ -228,7 +251,13 @@ class MainActivity : Activity() {
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                logMediaCandidate(request.url.toString())
                 return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onLoadResource(view: WebView, url: String) {
+                logMediaCandidate(url)
+                super.onLoadResource(view, url)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -399,6 +428,41 @@ class MainActivity : Activity() {
             })();
         """.trimIndent()
         target.evaluateJavascript(script, null)
+        installMediaDiagnostics(target)
+    }
+
+    private fun installMediaDiagnostics(target: WebView) {
+        val mediaScript = """
+            (function() {
+              if (window.__cimaMediaProbeInstalled) return;
+              window.__cimaMediaProbeInstalled = true;
+              window.__cimaMediaSeen = window.__cimaMediaSeen || {};
+              function report(kind, raw) {
+                if (!raw) return;
+                try {
+                  var u = new URL(raw, location.href).href;
+                  var low = u.toLowerCase();
+                  if (!/\\.(m3u8|mpd|mp4|m4v|webm|mp3|aac|m4s)(\\?|$)/.test(low) && !/(videoplayback|manifest|playlist|master\\.m3u8)/.test(low)) return;
+                  if (window.__cimaMediaSeen[u]) return;
+                  window.__cimaMediaSeen[u] = true;
+                  if (window.CimaBridge) window.CimaBridge.report("[MEDIA " + kind + "] " + u);
+                } catch (e) {}
+              }
+              function scan() {
+                try {
+                  document.querySelectorAll("video, audio, source, iframe").forEach(function(el) {
+                    report(el.tagName.toLowerCase() + ":src", el.currentSrc || el.src || el.getAttribute("src"));
+                    if (el.querySelectorAll) el.querySelectorAll("source").forEach(function(src) { report("source", src.src || src.getAttribute("src")); });
+                  });
+                  performance.getEntriesByType("resource").forEach(function(entry) { report("resource", entry.name); });
+                } catch (e) {}
+              }
+              scan();
+              new MutationObserver(scan).observe(document.documentElement || document, {childList:true, subtree:true, attributes:true, attributeFilter:["src"]});
+              setInterval(scan, 2500);
+            })();
+        """.trimIndent()
+        target.evaluateJavascript(mediaScript, null)
     }
     private fun isSupportedHost(host: String): Boolean {
         return host.equals("cimaa4u.live", ignoreCase = true) ||
