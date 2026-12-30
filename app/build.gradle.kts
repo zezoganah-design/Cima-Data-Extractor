@@ -11,8 +11,8 @@ android {
         applicationId = "com.cimaview.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.2.23"
+        versionCode = 36
+        versionName = "1.2.24"
     }
 
     buildTypes {
