@@ -105,6 +105,10 @@ class DesignPreviewActivity : Activity() {
         content.addView(row)
     }
 
+    private fun openCatalog() {
+        startActivity(android.content.Intent(this, CatalogBrowserActivity::class.java))
+    }
+
     private fun showScreen(screen: String) {
         current = screen
         val root = LinearLayout(this).apply {
@@ -151,6 +155,9 @@ class DesignPreviewActivity : Activity() {
                 hero.addView(text("أفلام ومسلسلات في مكان واحد", 14f, muted))
                 hero.addView(button("استكشف الأفلام", { showScreen("movies") }, true))
                 content.addView(hero)
+                content.addView(button("تصفح مكتبة الأفلام والمسلسلات الفعلية", { openCatalog() }, true))
+                sectionTitle("معاينة شكل الأقسام")
+                content.addView(text("العناوين التالية أمثلة للتصميم. اضغط زر تصفح المكتبة لعرض المحتوى الفعلي.", 12f, muted))
                 sectionTitle("أحدث الأفلام")
                 shelf(films, "movie")
                 sectionTitle("أحدث المسلسلات")
@@ -158,10 +165,14 @@ class DesignPreviewActivity : Activity() {
             }
             "movies" -> {
                 sectionTitle("الأفلام")
+                content.addView(text("هذه قائمة توضيحية للتصميم وليست بيانات الموقع الحية.", 12f, muted))
+                content.addView(button("فتح مكتبة الأفلام الفعلية", { openCatalog() }, true))
                 films.forEach { name -> content.addView(button("🎬  $name　　2026", { showScreen("movie") })) }
             }
             "series" -> {
                 sectionTitle("المسلسلات")
+                content.addView(text("هذه قائمة توضيحية للتصميم وليست بيانات الموقع الحية.", 12f, muted))
+                content.addView(button("فتح مكتبة المسلسلات الفعلية", { openCatalog() }, true))
                 shows.forEach { name -> content.addView(button("📺  $name　　2025", { showScreen("series-detail") })) }
             }
             "movie" -> {
