@@ -175,7 +175,7 @@ class DesignPreviewActivity : Activity() {
         if (items.isEmpty()) {
             content.addView(text("جارٍ تحميل المكتبة الفعلية. اسحب للتحديث أو افتح الكتالوج الكامل.", 13f, muted))
         } else {
-            items.take(60).forEach { item ->
+            items.forEach { item ->
                 val title = item.optString("title", "عمل بدون عنوان")
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -264,7 +264,7 @@ class DesignPreviewActivity : Activity() {
                         for (i in 0 until fresh.length()) {
                             val item = fresh.optJSONObject(i) ?: continue
                             val itemUrl = item.optString("url")
-                            if (itemUrl.isNotBlank() && known.add(itemUrl)) {
+                            if (item.optString("kind") == kind && itemUrl.isNotBlank() && known.add(itemUrl)) {
                                 merged.put(item)
                                 added++
                             }
@@ -280,7 +280,7 @@ class DesignPreviewActivity : Activity() {
                             fetcher.stopLoading()
                             fetcher.destroy()
                             showScreen(current)
-                            content.addView(text(if (added > 0) "تمت إضافة $added عمل جديد داخل التطبيق." else "لم يتم العثور على أعمال جديدة في الصفحة التالية.", 12f, muted))
+                            content.addView(text(if (added > 0) "تمت إضافة $added عمل جديد داخل قسم " + (if (kind == "movie") "الأفلام" else "المسلسلات") + ". إجمالي الأعمال: " + cachedItems(kind).size else "لم تُضف أعمال جديدة من نوع هذا القسم في الصفحة التالية.", 12f, muted))
                         }
                     }.onFailure {
                         runOnUiThread {
