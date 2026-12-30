@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.webkit.WebResourceRequest
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -70,6 +71,22 @@ class CatalogBrowserActivity : Activity() {
         browser.settings.javaScriptCanOpenWindowsAutomatically = false
         browser.settings.setSupportMultipleWindows(false)
         browser.settings.mediaPlaybackRequiresUserGesture = true
+        browser.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun loadMore() {
+                runOnUiThread {
+                    if (!browser.url.orEmpty().contains("__cimaview_catalog__")) return@runOnUiThread
+                    val target = nextPageUrl
+                    if (target.isNullOrBlank() || !allowed(android.net.Uri.parse(target))) {
+                        status.text = "لا توجد صفحات إضافية متاحة"
+                        return@runOnUiThread
+                    }
+                    nextPageUrl = null
+                    status.text = "جارٍ تحميل دفعة جديدة..."
+                    browser.loadUrl(target)
+                }
+            }
+        }, "CimaBridge")
         browser.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!allowed(request.url)) {
@@ -193,13 +210,20 @@ class CatalogBrowserActivity : Activity() {
             <div class="filters"><button class="active" data-filter="all">الكل</button><button data-filter="movie">أفلام</button><button data-filter="series">مسلسلات</button></div>
             <div class="grid" id="cards">$cards</div>
             <div style="text-align:center;padding:18px">
-              ${nextPageUrl?.let { "<a class='more' href='${escape(it)}'>تحميل المزيد من الموقع</a>" } ?: ""}
+              <button class='more' id='loadMore' ${if (nextPageUrl.isNullOrBlank()) "disabled style='opacity:.45'" else ""}>تحميل المزيد</button>
             </div>
             <script>
               document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
                 document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));
                 document.querySelectorAll('.card').forEach(c=>c.style.display=(b.dataset.filter==='all'||c.dataset.kind===b.dataset.filter)?'block':'none');
               }));
+              document.getElementById('loadMore').addEventListener('click',()=>{
+                const b=document.getElementById('loadMore');
+                if(b.disabled)return;
+                b.disabled=true;b.textContent='جارٍ التحميل...';
+                if(window.CimaBridge) CimaBridge.loadMore();
+                else {b.disabled=false;b.textContent='تعذر التحميل؛ أعد المحاولة';}
+              });
             </script></body></html>
         """.trimIndent()
         browser.loadDataWithBaseURL(
