@@ -153,13 +153,11 @@ class DesignPreviewActivity : Activity() {
                 background = rounded(panel)
                 setOnClickListener { openCatalog(item.optString("url")) }
             }
-            val poster = TextView(this).apply {
-                text = "▶"
-                gravity = Gravity.CENTER
-                textSize = 28f
-                setTextColor(teal)
+            val poster = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 background = rounded(Color.rgb(38, 52, 68), 14f)
-                height = dp(145)
+                layoutParams = LinearLayout.LayoutParams(-1, dp(145))
+                clipToOutline = true
             }
             loadPoster(item.optString("image"), poster)
             wrapper.addView(poster)
@@ -285,7 +283,7 @@ class DesignPreviewActivity : Activity() {
                             val host = nextUri?.host.orEmpty().lowercase()
                             val safeNext = nextUri != null && nextUri.scheme == "https" &&
                                 host in setOf("cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam")
-                            if (safeNext && syncPageCount < 10 && next != url && syncItems.size < 500) {
+                            if (safeNext && syncPageCount < 40 && next != url && syncItems.size < 2000) {
                                 view.loadUrl(next)
                             } else if (syncItems.isNotEmpty()) {
                                 val all = JSONArray()
