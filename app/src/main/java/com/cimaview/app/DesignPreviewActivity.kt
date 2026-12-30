@@ -172,6 +172,7 @@ class DesignPreviewActivity : Activity() {
 
     private fun showCatalogList(kind: String) {
         val items = cachedItems(kind)
+        content.addView(text("إجمالي الأعمال المتاحة: ${items.size}", 12f, muted))
         if (items.isEmpty()) {
             content.addView(text("جارٍ تحميل المكتبة الفعلية. اسحب للتحديث أو افتح الكتالوج الكامل.", 13f, muted))
         } else {
