@@ -161,6 +161,7 @@ class DesignPreviewActivity : Activity() {
                 background = rounded(Color.rgb(38, 52, 68), 14f)
                 height = dp(145)
             }
+            loadPoster(item.optString("image"), poster)
             wrapper.addView(poster)
             wrapper.addView(text(title, 13f, white, true))
             wrapper.addView(text(if (kind == "movie") "فيلم" else "مسلسل", 11f, muted))
@@ -201,7 +202,14 @@ class DesignPreviewActivity : Activity() {
                 })
             }
         }
-        content.addView(button("فتح الكتالوج الكامل", { openCatalog() }, true))
+        content.addView(button("تحميل الصفحة التالية", { openCatalogSection(kind) }, true))
+        content.addView(button("فتح الكتالوج الكامل", { openCatalogSection("all") }))
+    }
+
+    private fun openCatalogSection(kind: String) {
+        val intent = android.content.Intent(this, CatalogBrowserActivity::class.java)
+        intent.putExtra("catalog_filter", kind)
+        startActivity(intent)
     }
 
     private fun loadPoster(url: String, target: ImageView) {
