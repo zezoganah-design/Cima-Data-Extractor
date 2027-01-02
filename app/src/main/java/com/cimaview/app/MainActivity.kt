@@ -23,7 +23,7 @@ import android.widget.TextView
 import androidx.browser.customtabs.CustomTabsIntent
 
 class MainActivity : Activity() {
-    private val homeUrl = "https://cimaa-4u.cam/"
+    private val homeUrl = "https://cimaa4u.cc/"
     private lateinit var webView: WebView
     private lateinit var mainWebView: WebView
     private lateinit var webContainer: FrameLayout
@@ -394,7 +394,7 @@ class MainActivity : Activity() {
               function validContentUrl(value) {
                 try {
                   var u = new URL(value, location.href);
-                  return (["cimaa4u.live", "www.cimaa4u.live", "cimaa-4u.cam", "www.cimaa-4u.cam"].indexOf(u.hostname.toLowerCase()) !== -1) && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0 || u.pathname.indexOf("/series/") === 0 || u.pathname.indexOf("/show/") === 0 || u.pathname.indexOf("/watch/") === 0) ? u.href : "";
+                  return (["cimaa4u.live", "www.cimaa4u.live", "cimaa4u.cc", "www.cimaa4u.cc"].indexOf(u.hostname.toLowerCase()) !== -1) && (u.pathname.indexOf("/film/") === 0 || u.pathname.indexOf("/episode/") === 0 || u.pathname.indexOf("/series/") === 0 || u.pathname.indexOf("/show/") === 0 || u.pathname.indexOf("/watch/") === 0) ? u.href : "";
                 } catch (ignored) { return ""; }
               }
 
@@ -542,8 +542,8 @@ class MainActivity : Activity() {
     private fun isSupportedHost(host: String): Boolean {
         return host.equals("cimaa4u.live", ignoreCase = true) ||
             host.equals("www.cimaa4u.live", ignoreCase = true) ||
-            host.equals("cimaa-4u.cam", ignoreCase = true) ||
-            host.equals("www.cimaa-4u.cam", ignoreCase = true)
+            host.equals("cimaa4u.cc", ignoreCase = true) ||
+            host.equals("www.cimaa4u.cc", ignoreCase = true)
     }
 
     private fun isPlaybackPage(rawUrl: String): Boolean {
